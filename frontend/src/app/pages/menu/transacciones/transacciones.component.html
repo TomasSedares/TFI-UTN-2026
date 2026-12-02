@@ -96,7 +96,9 @@
             }
             @if (t.estadoTransaccion === EstadoTransaccion.RESERVA || t.estadoTransaccion === EstadoTransaccion.SENIADO)
             {
+            @if (!esAdministrador()) {
             <button matButton="filled" class="button-dark" type="button" (click)="abrirAccion('venta', t)">Vender</button>
+            }
             <button matButton="filled" class="button-danger" type="button" (click)="cancelar(t)">Cancelar</button>
             }
           </td>

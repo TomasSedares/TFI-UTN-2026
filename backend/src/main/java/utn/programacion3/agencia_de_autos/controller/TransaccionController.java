@@ -201,9 +201,9 @@ public class TransaccionController {
             @ApiResponse(responseCode = "200", description = "Venta registrada exitosamente"),
             @ApiResponse(responseCode = "400", description = "Los pagos no cubren exactamente lo que falta abonar o el estado no permite vender"),
             @ApiResponse(responseCode = "404", description = "La transacción especificada no existe"),
-            @ApiResponse(responseCode = "403", description = "Acceso denegado. Se requiere rol ADMINISTRADOR o VENDEDOR")
+            @ApiResponse(responseCode = "403", description = "Acceso denegado. Solo el rol VENDEDOR puede vender")
     })
-    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'VENDEDOR')")
+    @PreAuthorize("hasRole('VENDEDOR')")
     @PostMapping("/{id}/vender")
     public ResponseEntity<TransaccionResponseDTO> venderTransaccionPorid(
             @PathVariable Long id,
