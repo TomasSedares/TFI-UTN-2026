@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import utn.programacion3.agencia_de_autos.dto.request.MarcaRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.response.MarcaResponseDTO;
+import utn.programacion3.agencia_de_autos.exception.NegocioException;
 import utn.programacion3.agencia_de_autos.mapper.MarcaMapper;
 import utn.programacion3.agencia_de_autos.model.Marca;
 import utn.programacion3.agencia_de_autos.model.Modelo;
@@ -24,11 +25,13 @@ public class MarcaService {
     // Crear una nueva marca
     public MarcaResponseDTO crearMarca(MarcaRequestDTO request) {
 
-        if (marcaRepository.existsByNombre(request.getNombre())) {
-            throw new RuntimeException("La marca ya existe");
+        String nombreSinEspacios = request.getNombre().trim();
+        if (marcaRepository.existsByNombreIgnoreCase(nombreSinEspacios)) {
+            throw new NegocioException("Ya existe la marca " + nombreSinEspacios + ".");
         }
 
         Marca marca = marcaMapper.toEntity(request);
+        marca.setNombre(nombreSinEspacios);
         if(request.getActivo() == null){
             marca.setActivo(true);
         }
@@ -65,7 +68,12 @@ public class MarcaService {
         Marca marca = marcaRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Marca no encontrada"));
 
-        marca.setNombre(request.getNombre());
+        String nombreSinEspacios = request.getNombre().trim();
+        if (marcaRepository.existsByNombreIgnoreCaseAndIdNot(nombreSinEspacios, id)) {
+            throw new NegocioException("Ya existe la marca " + nombreSinEspacios + ".");
+        }
+
+        marca.setNombre(nombreSinEspacios);
         boolean estabaActiva = Boolean.TRUE.equals(marca.getActivo());
         if(request.getActivo() != null){
             marca.setActivo(request.getActivo());
