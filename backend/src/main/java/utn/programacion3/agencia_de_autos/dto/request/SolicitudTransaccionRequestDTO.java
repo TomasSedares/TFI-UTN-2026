@@ -12,7 +12,7 @@ public class SolicitudTransaccionRequestDTO {
     private String observaciones;
 
     @Schema(description = "Método de pago con el que el cliente piensa operar (opcional; lo completa el vendedor al atender)", example = "EFECTIVO",
-            allowableValues = {"EFECTIVO", "TRANSFERENCIA", "PLAN_AHORRO", "CUOTA_BANCARIZADA"})
+            allowableValues = {"EFECTIVO", "TRANSFERENCIA"})
     private MetodoPago metodoPago;
 
     @Schema(description = "Identificador único del vehículo por el que se consulta", example = "7", minimum = "1")
