@@ -1,7 +1,9 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTableModule } from '@angular/material/table';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
@@ -9,10 +11,18 @@ import {
   ConfirmarDialogData,
 } from '../../../components/confirmar-dialog/confirmar-dialog.component';
 import { ModeloDialogComponent, ModeloDialogData } from '../../../components/modelo-dialog/modelo-dialog.component';
-import { ETIQUETA_TIPO_MODELO, Marca, Modelo, ModeloRequest } from '../../../models/Opciones';
+import { ETIQUETA_TIPO_MODELO, Marca, Modelo, ModeloRequest, TipoModelo } from '../../../models/Opciones';
 import { AuthService } from '../../../services/auth.service';
 import { MarcaService } from '../../../services/marca.service';
 import { ModeloService } from '../../../services/modelo.service';
+
+// Todos los registros de una misma marca + nombre se muestran en una sola fila
+export interface GrupoModelo {
+  clave: string;
+  nombre: string;
+  marca: string;
+  modelos: Modelo[];
+}
 
 const DURACION_MENSAJE_MS = 3500;
 
@@ -29,7 +39,7 @@ const MSG = {
 };
 
 @Component({
-  imports: [MatTableModule, MatButton],
+  imports: [MatTableModule, MatButton, MatFormFieldModule, MatSelectModule],
   selector: 'app-modelos',
   styleUrl: './modelos.component.scss',
   templateUrl: './modelos.component.html',
@@ -42,12 +52,31 @@ export class ModelosComponent {
 
   protected readonly isAdmin = this.auth.isAdmin;
   protected readonly columnas = ['nombre', 'marca', 'anio', 'tipo', 'activo', 'acciones'];
+  protected readonly etiquetaTipoModelo = ETIQUETA_TIPO_MODELO;
 
   readonly modelos = signal<Modelo[]>([]);
   readonly marcas = signal<Marca[]>([]);
   readonly cargando = signal(false);
   readonly error = signal('');
   readonly mensaje = signal('');
+
+  // Selección de año y de tipo que el usuario eligió en cada fila (por clave de grupo)
+  private readonly anioElegidoPorGrupo = signal<Record<string, number>>({});
+  private readonly tipoElegidoPorGrupo = signal<Record<string, TipoModelo>>({});
+
+  protected readonly grupos = computed<GrupoModelo[]>(() => {
+    const gruposPorClave = new Map<string, GrupoModelo>();
+    for (const modelo of this.modelos()) {
+      const clave = `${modelo.marcaId}|${modelo.nombre.trim().toLowerCase()}`;
+      const grupoExistente = gruposPorClave.get(clave);
+      if (grupoExistente) {
+        grupoExistente.modelos.push(modelo);
+      } else {
+        gruposPorClave.set(clave, { clave, nombre: modelo.nombre, marca: modelo.marca, modelos: [modelo] });
+      }
+    }
+    return [...gruposPorClave.values()];
+  });
 
   constructor() {
     this.cargar();
@@ -117,8 +146,44 @@ export class ModelosComponent {
       });
   }
 
-  protected etiquetaTipo(modelo: Modelo): string {
-    return ETIQUETA_TIPO_MODELO[modelo.tipoModelo];
+  // Años registrados para el grupo (de mayor a menor)
+  protected aniosDelGrupo(grupo: GrupoModelo): number[] {
+    const aniosUnicos = new Set(grupo.modelos.flatMap(modelo => modelo.anios));
+    return [...aniosUnicos].sort((anioA, anioB) => anioB - anioA);
+  }
+
+  protected anioElegido(grupo: GrupoModelo): number {
+    const anioGuardado = this.anioElegidoPorGrupo()[grupo.clave];
+    const aniosDelGrupo = this.aniosDelGrupo(grupo);
+    return anioGuardado !== undefined && aniosDelGrupo.includes(anioGuardado) ? anioGuardado : aniosDelGrupo[0];
+  }
+
+  // Tipos vinculados al año elegido
+  protected tiposDelAnio(grupo: GrupoModelo): TipoModelo[] {
+    const anioSeleccionado = this.anioElegido(grupo);
+    return grupo.modelos
+      .filter(modelo => modelo.anios.includes(anioSeleccionado))
+      .map(modelo => modelo.tipoModelo);
+  }
+
+  protected tipoElegido(grupo: GrupoModelo): TipoModelo | undefined {
+    const tiposDelAnio = this.tiposDelAnio(grupo);
+    const tipoGuardado = this.tipoElegidoPorGrupo()[grupo.clave];
+    return tipoGuardado && tiposDelAnio.includes(tipoGuardado) ? tipoGuardado : tiposDelAnio[0];
+  }
+
+  // Registro concreto (marca + nombre + tipo) que corresponde a lo elegido en los desplegables
+  protected modeloElegido(grupo: GrupoModelo): Modelo {
+    const tipoSeleccionado = this.tipoElegido(grupo);
+    return grupo.modelos.find(modelo => modelo.tipoModelo === tipoSeleccionado) ?? grupo.modelos[0];
+  }
+
+  protected elegirAnio(grupo: GrupoModelo, anio: number): void {
+    this.anioElegidoPorGrupo.update(elegidos => ({ ...elegidos, [grupo.clave]: anio }));
+  }
+
+  protected elegirTipo(grupo: GrupoModelo, tipo: TipoModelo): void {
+    this.tipoElegidoPorGrupo.update(elegidos => ({ ...elegidos, [grupo.clave]: tipo }));
   }
 
   private ejecutar(solicitud: Observable<unknown>, exito: string, fallo = MSG.errorOperacion): void {

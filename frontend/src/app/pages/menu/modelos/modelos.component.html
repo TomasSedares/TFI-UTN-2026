@@ -17,42 +17,58 @@
 
     <div class="table-scroll">
 
-      <table mat-table [dataSource]="modelos()">
+      <table mat-table [dataSource]="grupos()">
         <ng-container matColumnDef="nombre">
           <th mat-header-cell *matHeaderCellDef>Nombre</th>
-          <td mat-cell *matCellDef="let modelo">{{ modelo.nombre }}</td>
+          <td mat-cell *matCellDef="let grupo">{{ grupo.nombre }}</td>
         </ng-container>
 
         <ng-container matColumnDef="marca">
           <th mat-header-cell *matHeaderCellDef>Marca</th>
-          <td mat-cell *matCellDef="let modelo">{{ modelo.marca }}</td>
+          <td mat-cell *matCellDef="let grupo">{{ grupo.marca }}</td>
         </ng-container>
 
         <ng-container matColumnDef="anio">
           <th mat-header-cell *matHeaderCellDef>Años</th>
-          <td mat-cell *matCellDef="let modelo">{{ modelo.anios.join(', ') }}</td>
+          <td mat-cell *matCellDef="let grupo">
+            <mat-form-field class="selector-modelo" subscriptSizing="dynamic">
+              <mat-select [value]="anioElegido(grupo)" (selectionChange)="elegirAnio(grupo, $event.value)" aria-label="Año">
+                @for (anio of aniosDelGrupo(grupo); track anio) {
+                  <mat-option [value]="anio">{{ anio }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </td>
         </ng-container>
 
         <ng-container matColumnDef="tipo">
           <th mat-header-cell *matHeaderCellDef>Tipo</th>
-          <td mat-cell *matCellDef="let modelo">{{ etiquetaTipo(modelo) }}</td>
+          <td mat-cell *matCellDef="let grupo">
+            <mat-form-field class="selector-modelo" subscriptSizing="dynamic">
+              <mat-select [value]="tipoElegido(grupo)" (selectionChange)="elegirTipo(grupo, $event.value)" aria-label="Tipo">
+                @for (tipo of tiposDelAnio(grupo); track tipo) {
+                  <mat-option [value]="tipo">{{ etiquetaTipoModelo[tipo] }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </td>
         </ng-container>
 
         <ng-container matColumnDef="activo">
           <th mat-header-cell *matHeaderCellDef>Activo</th>
-          <td mat-cell *matCellDef="let modelo">
-            <span class="badge" [class.badge--activo]="modelo.activo" [class.badge--baja]="!modelo.activo">
-              {{ modelo.activo ? 'Sí' : 'No' }}
+          <td mat-cell *matCellDef="let grupo">
+            <span class="badge" [class.badge--activo]="modeloElegido(grupo).activo" [class.badge--baja]="!modeloElegido(grupo).activo">
+              {{ modeloElegido(grupo).activo ? 'Sí' : 'No' }}
             </span>
           </td>
         </ng-container>
 
         <ng-container matColumnDef="acciones">
           <th mat-header-cell *matHeaderCellDef>Acciones</th>
-          <td mat-cell *matCellDef="let modelo">
-            <button matButton="outlined" class="button-outline" type="button" (click)="abrirEditar(modelo)">Editar</button>
+          <td mat-cell *matCellDef="let grupo">
+            <button matButton="outlined" class="button-outline" type="button" (click)="abrirEditar(modeloElegido(grupo))">Editar</button>
             @if (isAdmin()) {
-              <button matButton="filled" class="button-danger" type="button" (click)="abrirBorrar(modelo)">Borrar</button>
+              <button matButton="filled" class="button-danger" type="button" (click)="abrirBorrar(modeloElegido(grupo))">Borrar</button>
             }
           </td>
         </ng-container>
@@ -64,7 +80,7 @@
 
     @if (cargando()) {
     <p class="table-status">Cargando modelos…</p>
-    } @else if (!modelos().length) {
+    } @else if (!grupos().length) {
     <p class="table-status">No hay modelos cargados.</p>
     }
   </section>
