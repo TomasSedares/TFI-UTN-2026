@@ -20,7 +20,7 @@
     overflow-y: auto;
     border: 1px solid var(--app-border);
     border-radius: 16px;
-    background: var(--mat-sys-surface);
+    background: #e9e9ec;
     box-shadow: 0 2px 3px #11243a0a;
 
     .titulo {
@@ -76,6 +76,8 @@
 
 .catalogo-header {
     flex: 0 0 auto;
+    overflow: hidden;
+    pointer-events: auto;
 }
 
 // Ocupa el alto restante: la grilla scrollea y el paginador queda fijo abajo.
