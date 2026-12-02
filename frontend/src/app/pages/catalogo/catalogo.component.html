@@ -16,7 +16,7 @@
     </aside>
 
     <section class="catalogo-main">
-        <div class="catalogo-header">
+        <div class="catalogo-header" [style.opacity]="opacidadEncabezado()" [style.max-height.px]="opacidadEncabezado() * 110">
             <p class="catalogo">Catalogo</p>
             <h1>Vehiculos disponibles</h1>
             <p class="encontrados">{{vehiculos()?.totalElements}} vehiculos encontrados</p>
@@ -26,7 +26,7 @@
         <p>Cargando vehículos...</p>
         } @else if ((vehiculos()?.totalElements ?? 0) > 0) {
         <div class="catalogo-body">
-            <div class="grilla-vehiculos">
+            <div class="grilla-vehiculos" (scroll)="onScrollGrilla($event)">
                 @for (v of vehiculosList(); track v.id) {
                 <app-vehiculo-card [vehiculo]="v" (irDetalle)="irDetalle(v.id)" />
                 }
@@ -36,7 +36,7 @@
             [length]="vehiculos()?.totalElements ?? 0"
             [pageIndex]="pageIndex()"
             [pageSize]="pageSize()"
-            [pageSizeOptions]="pageSizeOptions"
+            [hidePageSize]="true"
             showFirstLastButtons aria-label="Seleccionar página"
             (page)="onPagina($event)"
             />

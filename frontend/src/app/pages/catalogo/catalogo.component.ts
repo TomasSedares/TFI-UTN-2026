@@ -19,8 +19,6 @@ export class CatalogoComponent {
   private readonly vehiculosSrv = inject(VehiculoService);
   private readonly router = inject(Router);
 
-  readonly tamanio = 10;
-
   readonly vehiculos = signal<Pagina<Vehiculo> | null>(null);
   readonly vehiculosList = computed(() => this.vehiculos()?.content);
 
@@ -31,8 +29,11 @@ export class CatalogoComponent {
 
   filtros = signal<FiltrosVehiculo>({});
   pageIndex = signal(0);
-  pageSize = signal(10);
-  readonly pageSizeOptions = [5, 10, 25];
+  readonly pageSize = signal(9);
+
+  // Opacidad del encabezado (1 = visible, 0 = oculto): baja al scrollear la grilla hacia abajo
+  readonly opacidadEncabezado = signal(1);
+  private readonly distanciaParaOcultarEncabezado = 120;
 
   // Solo mobile: muestra/oculta el panel de filtros.
   filtrosAbiertos = signal(false);
@@ -58,8 +59,13 @@ export class CatalogoComponent {
 
   onPagina(e: PageEvent): void {
     this.pageIndex.set(e.pageIndex);
-    this.pageSize.set(e.pageSize);
     this.cargar();
+  }
+
+  onScrollGrilla(evento: Event): void {
+    const distanciaScrolleada = (evento.target as HTMLElement).scrollTop;
+    const opacidad = 1 - distanciaScrolleada / this.distanciaParaOcultarEncabezado;
+    this.opacidadEncabezado.set(Math.min(1, Math.max(0, opacidad)));
   }
 
   irDetalle(id: number) {
