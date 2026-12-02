@@ -7,7 +7,7 @@
     <mat-form-field appearance="outline">
       <mat-label>Marca</mat-label>
       <mat-select name="marca" [(ngModel)]="marcaId" required>
-        @for (marca of data.marcas; track marca.id) { 
+        @for (marca of marcasElegibles; track marca.id) { 
           <mat-option [value]="marca.id">{{ marca.nombre }}</mat-option>
         }
       </mat-select>
@@ -32,7 +32,8 @@
       </mat-select>
     </mat-form-field>
 
-    <mat-slide-toggle name="activo" [(ngModel)]="activo">Modelo activo</mat-slide-toggle>
+    <mat-slide-toggle name="activo" [(ngModel)]="activo" [disabled]="marcaElegidaInactiva">Modelo activo</mat-slide-toggle>
+    @if (marcaElegidaInactiva) { <p class="form-error">La marca está inactiva: el modelo no puede estar activo.</p> }
 
     @if (error()) { <p class="form-error">{{ error() }}</p> }
   </mat-dialog-content>

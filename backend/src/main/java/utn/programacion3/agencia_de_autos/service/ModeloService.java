@@ -29,6 +29,12 @@ public class ModeloService {
         Marca marca = marcaRepository.findById(request.getMarcaId())
                 .orElseThrow(() -> new RuntimeException("Marca no encontrada"));
 
+        boolean seCreaActivo = request.getActivo() == null || request.getActivo();
+        if (seCreaActivo && !Boolean.TRUE.equals(marca.getActivo())) {
+            throw new NegocioException("La marca " + marca.getNombre()
+                    + " está inactiva: no se pueden crear modelos activos de una marca inactiva.");
+        }
+
         if (modeloRepository.existsByMarcaIdAndNombreIgnoreCaseAndTipoModelo(
                 marca.getId(), request.getNombre().trim(), request.getTipoModelo())) {
             throw new NegocioException("Ya existe el modelo " + request.getNombre().trim()
@@ -77,6 +83,11 @@ public class ModeloService {
 
         Marca marca = marcaRepository.findById(request.getMarcaId())
                 .orElseThrow(() -> new RuntimeException("Marca no encontrada"));
+
+        if (Boolean.TRUE.equals(request.getActivo()) && !Boolean.TRUE.equals(marca.getActivo())) {
+            throw new NegocioException("La marca " + marca.getNombre()
+                    + " está inactiva: no se puede activar un modelo de una marca inactiva.");
+        }
 
         if (modeloRepository.existsByMarcaIdAndNombreIgnoreCaseAndTipoModeloAndIdNot(
                 marca.getId(), request.getNombre().trim(), request.getTipoModelo(), id)) {

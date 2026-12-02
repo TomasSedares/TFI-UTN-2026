@@ -50,6 +50,16 @@ export class ModeloDialogComponent {
   protected tipoModelo: TipoModelo | null = this.data.modelo?.tipoModelo ?? null;
   protected activo = this.data.modelo?.activo ?? true;
 
+  // Solo se pueden elegir marcas activas (al editar se conserva la marca actual del modelo)
+  protected readonly marcasElegibles = this.data.marcas.filter(
+    marca => marca.activo || marca.id === this.data.modelo?.marcaId,
+  );
+
+  protected get marcaElegidaInactiva(): boolean {
+    const marcaElegida = this.data.marcas.find(marca => marca.id === this.marcaId);
+    return !!marcaElegida && !marcaElegida.activo;
+  }
+
   private armarAnios(): number[] {
     const anios: number[] = [];
     for (let anio = ANIO_MAXIMO; anio >= ANIO_MINIMO; anio--) anios.push(anio);
@@ -73,7 +83,7 @@ export class ModeloDialogComponent {
       anios: [...this.aniosSeleccionados].sort((anioA, anioB) => anioA - anioB),
       tipoModelo: this.tipoModelo,
       marcaId: this.marcaId,
-      activo: this.activo,
+      activo: this.activo && !this.marcaElegidaInactiva,
     });
   }
 
