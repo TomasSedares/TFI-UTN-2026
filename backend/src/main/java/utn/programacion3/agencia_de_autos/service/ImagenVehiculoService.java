@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import utn.programacion3.agencia_de_autos.dto.request.ImagenVehiculoRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.response.ImagenVehiculoResponseDTO;
+import utn.programacion3.agencia_de_autos.exception.NegocioException;
 import utn.programacion3.agencia_de_autos.mapper.ImagenVehiculoMapper;
 import utn.programacion3.agencia_de_autos.model.ImagenVehiculo;
 import utn.programacion3.agencia_de_autos.model.Vehiculo;
@@ -17,6 +18,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ImagenVehiculoService {
 
+    public static final int MAXIMO_IMAGENES_POR_VEHICULO = 10;
+
     private final ImagenVehiculoRepository imagenVehiculoRepository;
     private final VehiculoRepository vehiculoRepository;
     private final ImagenVehiculoMapper imagenVehiculoMapper;
@@ -27,6 +30,11 @@ public class ImagenVehiculoService {
 
         Vehiculo vehiculo = vehiculoRepository.findById(request.getVehiculoId())
                 .orElseThrow(() -> new RuntimeException("Vehiculo no encontrado"));
+
+        if (imagenVehiculoRepository.countByVehiculoId(vehiculo.getId()) >= MAXIMO_IMAGENES_POR_VEHICULO) {
+            throw new NegocioException("Un vehículo puede tener hasta "
+                    + MAXIMO_IMAGENES_POR_VEHICULO + " imágenes.");
+        }
 
         boolean esPrincipal = Boolean.TRUE.equals(request.getEsPrincipal());
 

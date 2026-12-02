@@ -48,7 +48,10 @@ const TAMANIO_MAXIMO_BYTES = TAMANIO_MAXIMO_MB * 1024 * 1024;
 // Patente argentina: vieja (ABC123) o Mercosur (AB123CD)
 const PATENTE_REGEX = /^([A-Za-z]{3}\d{3}|[A-Za-z]{2}\d{3}[A-Za-z]{2})$/;
 
+const MAXIMO_IMAGENES = 10;
+
 const MSG = {
+  demasiadasImagenes: `Un vehículo puede tener hasta ${MAXIMO_IMAGENES} imágenes.`,
   imagenMuyGrande: `Cada imagen no puede superar los ${TAMANIO_MAXIMO_MB} MB.`,
   obligatorio: 'Campo obligatorio',
   patenteInvalida: 'Formato inválido (ej: AB123CD o ABC123)',
@@ -90,6 +93,7 @@ export class VehiculoDialogComponent {
     })),
   );
   protected readonly errorImagen = signal('');
+  protected readonly maximoImagenes = MAXIMO_IMAGENES;
   private readonly idsImagenesAEliminar: number[] = [];
 
   protected readonly formulario = this.fb.group({
@@ -155,12 +159,17 @@ export class VehiculoDialogComponent {
     const archivos = Array.from(entrada.files ?? []);
     entrada.value = '';
 
-    for (const archivo of archivos) {
+    // Lugares libres hasta el tope; las imágenes de más se descartan
+    const lugaresLibres = MAXIMO_IMAGENES - this.imagenes().length;
+    if (archivos.length > lugaresLibres) {
+      this.errorImagen.set(MSG.demasiadasImagenes);
+    }
+
+    for (const archivo of archivos.slice(0, Math.max(lugaresLibres, 0))) {
       if (archivo.size > TAMANIO_MAXIMO_BYTES) {
         this.errorImagen.set(MSG.imagenMuyGrande);
         continue;
       }
-      this.errorImagen.set('');
       const lector = new FileReader();
       lector.onload = () => {
         const sinPrincipal = !this.imagenes().some(imagen => imagen.esPrincipal);

@@ -92,7 +92,7 @@
     </mat-form-field>
 
     <section class="ancho-completo imagenes">
-      <h3>Imágenes</h3>
+      <h3>Imágenes ({{ imagenes().length }}/{{ maximoImagenes }})</h3>
       <div class="imagenes__grilla">
         @for (imagen of imagenes(); track $index; let indice = $index) {
           <figure class="imagenes__item" [class.imagenes__item--principal]="imagen.esPrincipal">
@@ -109,7 +109,7 @@
         }
       </div>
       <input #selectorArchivos type="file" multiple accept="image/png,image/jpeg,image/webp" hidden (change)="seleccionarArchivos($event)">
-      <button type="button" matButton="outlined" class="button-outline" (click)="selectorArchivos.click()">＋ Agregar imágenes</button>
+      <button type="button" matButton="outlined" class="button-outline" [disabled]="imagenes().length >= maximoImagenes" (click)="selectorArchivos.click()">＋ Agregar imágenes</button>
       @if (errorImagen()) { <p class="form-error">{{ errorImagen() }}</p> }
     </section>
   </mat-dialog-content>

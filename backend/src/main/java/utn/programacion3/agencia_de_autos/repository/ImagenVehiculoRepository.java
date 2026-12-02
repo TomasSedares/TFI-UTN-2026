@@ -10,5 +10,6 @@ import java.util.Optional;
 public interface ImagenVehiculoRepository extends JpaRepository<ImagenVehiculo, Long> {
     List<ImagenVehiculo> findByVehiculoId(Long vehiculoId);
     void deleteByVehiculoId(Long vehiculoId);
+    long countByVehiculoId(Long vehiculoId);
     Optional<ImagenVehiculo> findByVehiculoIdAndEsPrincipalTrue(Long vehiculoId);
 }
