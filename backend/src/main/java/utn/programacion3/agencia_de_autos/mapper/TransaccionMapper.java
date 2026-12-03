@@ -22,6 +22,9 @@ public interface TransaccionMapper {
     @Mapping(target = "fecha_asignacion", ignore = true)
     @Mapping(target = "fecha_reserva", ignore = true)
     @Mapping(target = "fecha_venta", ignore = true)
+    @Mapping(target = "patente", ignore = true)
+    @Mapping(target = "titular_nombre", ignore = true)
+    @Mapping(target = "titular_apellido", ignore = true)
     @Mapping(target = "estadoTransaccion", constant = "RESERVA")
     Transaccion toEntity(TransaccionRequestDTO dto);
 
@@ -34,7 +37,6 @@ public interface TransaccionMapper {
     @Mapping(target = "precio_vehiculo", source = "vehiculo.precioVenta")
     @Mapping(target = "total_pagado", ignore = true)
     @Mapping(target = "pagos", ignore = true)
-    @Mapping(target = "patente", source = "vehiculo.patente")
     @Mapping(target = "cliente_email", source = "cliente.email")
     @Mapping(target = "vendedor_nombre", source = "vendedor.nombre")
     @Mapping(target = "vendedor_apellido", source = "vendedor.apellido")
@@ -52,6 +54,9 @@ public interface TransaccionMapper {
     @Mapping(target = "fecha_asignacion", ignore = true)
     @Mapping(target = "fecha_reserva", ignore = true)
     @Mapping(target = "fecha_venta", ignore = true)
+    @Mapping(target = "patente", ignore = true)
+    @Mapping(target = "titular_nombre", ignore = true)
+    @Mapping(target = "titular_apellido", ignore = true)
     @Mapping(target = "estadoTransaccion", ignore = true)
     void updateEntityFromDto(TransaccionRequestDTO dto, @MappingTarget Transaccion transaccion);
 }

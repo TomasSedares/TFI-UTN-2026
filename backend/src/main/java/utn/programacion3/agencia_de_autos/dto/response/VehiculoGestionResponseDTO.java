@@ -16,7 +16,11 @@ public class VehiculoGestionResponseDTO {
 
     private Long id;
 
-    private String patente;
+    private Integer stock;
+
+    private Long unidadesApartadas;
+
+    private Long stockDisponible;
 
     private Long marcaId;
 

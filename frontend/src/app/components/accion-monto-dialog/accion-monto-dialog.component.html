@@ -2,13 +2,30 @@
 <form class="dialog-form" (ngSubmit)="confirmar()">
   <mat-dialog-content>
     <p class="dialog-description">
-      {{ data.transaccion.marca }} {{ data.transaccion.modelo }} {{ data.transaccion.vehiculo_anio }} · {{ data.transaccion.patente }}
+      {{ data.transaccion.marca }} {{ data.transaccion.modelo }} {{ data.transaccion.vehiculo_anio }}
     </p>
     <p class="dialog-description">
       Precio del vehículo: <strong>$ {{ formatear(precioVehiculo) }}</strong>
       @if (yaPagado > 0) { · Ya abonado: <strong>$ {{ formatear(yaPagado) }}</strong> }
       · Falta abonar: <strong>$ {{ formatear(faltaAbonar) }}</strong>
     </p>
+
+    @if (!esSenia) {
+      <div class="fila-pago">
+        <mat-form-field appearance="outline">
+          <mat-label>Patente</mat-label>
+          <input matInput name="patente" [(ngModel)]="patente" maxlength="8" placeholder="AB123CD" required>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Nombre del titular</mat-label>
+          <input matInput name="titularNombre" [(ngModel)]="titularNombre" required>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Apellido del titular</mat-label>
+          <input matInput name="titularApellido" [(ngModel)]="titularApellido" required>
+        </mat-form-field>
+      </div>
+    }
 
     @for (fila of filas(); track $index; let indice = $index) {
       <div class="fila-pago">

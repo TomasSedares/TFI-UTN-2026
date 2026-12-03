@@ -2,7 +2,7 @@
 // Ojo: no trae modeloId ni precioAdquisicion; trae el NOMBRE del modelo y una lista de imágenes.
 export default interface VehicleResponse {
   id: number;
-  patente: string;
+  stock: number;
   modeloNombre: string;
   anio: number;
   precioVenta: number;

@@ -31,4 +31,6 @@ public class AuditoriaTransaccionResponseDTO {
     private EstadoTransaccion estadoAnterior;
 
     private EstadoTransaccion estadoNuevo;
+
+    private String detalle;
 }

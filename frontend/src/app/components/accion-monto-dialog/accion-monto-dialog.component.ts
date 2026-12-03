@@ -12,6 +12,17 @@ export interface AccionMontoDialogData {
   transaccion: Transaccion;
 }
 
+// Resultado del diálogo: en la venta además se informan patente y titular del vehículo
+export interface ResultadoAccionMonto {
+  pagos: PagoRequest[];
+  patente?: string;
+  titularNombre?: string;
+  titularApellido?: string;
+}
+
+// Patente argentina: vieja (ABC123) o Mercosur (AB123CD)
+const PATENTE_REGEX = /^([A-Z]{3}\d{3}|[A-Z]{2}\d{3}[A-Z]{2})$/;
+
 interface FilaDePago {
   metodoPago: MetodoPago;
   monto: number | null;
@@ -19,6 +30,8 @@ interface FilaDePago {
 
 const MSG = {
   montoInvalido: 'Cada pago tiene que tener un monto mayor a cero.',
+  patenteInvalida: 'La patente no tiene un formato válido (ej: AB123CD o ABC123).',
+  titularObligatorio: 'Ingresá el nombre y el apellido del titular.',
 };
 
 const formatoPesos = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 });
@@ -31,7 +44,7 @@ const formatoPesos = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }
 })
 export class AccionMontoDialogComponent {
   protected readonly data = inject<AccionMontoDialogData>(MAT_DIALOG_DATA);
-  private readonly dialogRef = inject<MatDialogRef<AccionMontoDialogComponent, PagoRequest[]>>(MatDialogRef);
+  private readonly dialogRef = inject<MatDialogRef<AccionMontoDialogComponent, ResultadoAccionMonto>>(MatDialogRef);
 
   protected readonly esSenia = this.data.tipo === 'senia';
   protected readonly metodosPago = Object.values(MetodoPago);
@@ -41,6 +54,11 @@ export class AccionMontoDialogComponent {
   protected readonly faltaAbonar = this.precioVehiculo - this.yaPagado;
 
   protected readonly error = signal('');
+
+  // Datos del vehículo que se entrega (solo en la venta)
+  protected patente = '';
+  protected titularNombre = '';
+  protected titularApellido = '';
 
   // En la venta se sugiere pagar todo lo que falta; en la seña arranca vacío
   protected readonly filas = signal<FilaDePago[]>([
@@ -98,7 +116,28 @@ export class AccionMontoDialogComponent {
       this.error.set(this.resumen());
       return;
     }
-    this.dialogRef.close(filas.map(fila => ({ metodoPago: fila.metodoPago, monto: fila.monto as number })));
+    const pagos = filas.map(fila => ({ metodoPago: fila.metodoPago, monto: fila.monto as number }));
+
+    if (this.esSenia) {
+      this.dialogRef.close({ pagos });
+      return;
+    }
+
+    const patenteNormalizada = this.patente.replace(/[\s-]/g, '').toUpperCase();
+    if (!PATENTE_REGEX.test(patenteNormalizada)) {
+      this.error.set(MSG.patenteInvalida);
+      return;
+    }
+    if (!this.titularNombre.trim() || !this.titularApellido.trim()) {
+      this.error.set(MSG.titularObligatorio);
+      return;
+    }
+    this.dialogRef.close({
+      pagos,
+      patente: patenteNormalizada,
+      titularNombre: this.titularNombre.trim(),
+      titularApellido: this.titularApellido.trim(),
+    });
   }
 
   protected cerrar(): void {

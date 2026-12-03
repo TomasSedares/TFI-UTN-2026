@@ -28,14 +28,9 @@ public interface VehiculoMapper {
     @Mapping(target = "modeloNombre", source = "modelo.nombre")
     @Mapping(target = "marcaId", source = "modelo.marca.id")
     @Mapping(target = "marcaNombre", source = "modelo.marca.nombre")
+    @Mapping(target = "unidadesApartadas", ignore = true)
+    @Mapping(target = "stockDisponible", ignore = true)
     VehiculoGestionResponseDTO toGestionResponse(Vehiculo vehiculo);
-
-    @Mapping(target = "modelo", source = "modelo.nombre")
-    @Mapping(
-            target = "ganancia",
-            expression = "java(vehiculo.getPrecioVenta().subtract(vehiculo.getPrecioAdquisicion()))"
-    )
-    ReporteGananciaVehiculoDTO toReporteGanancia(Vehiculo vehiculo);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "modelo", ignore = true)

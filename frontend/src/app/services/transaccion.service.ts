@@ -3,7 +3,7 @@ import { inject, Injectable, Service } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Pagina } from '../models/Vehiculo';
 import { TRANSACCIONES_URL } from './api_config';
-import { ActualizarTransaccion, AsignarVisita, BalanceTransacciones, ComisionVendedor, CrearTransaccion, EditarTransaccion, FiltrosTransaccion, PagoRequest, SolicitarTransaccion, Transaccion } from '../models/Transacciones';
+import { ActualizarTransaccion, AsignarVisita, BalanceTransacciones, ComisionVendedor, CrearTransaccion, EditarTransaccion, FiltrosTransaccion, PagoRequest, SolicitarTransaccion, Transaccion, VenderRequest } from '../models/Transacciones';
 
 
 @Service()
@@ -13,6 +13,7 @@ export class TransaccionService {
   listar(pagina = 0, tamanio = 10, filtros: FiltrosTransaccion = {}): Observable<Pagina<Transaccion>> {
     let params = new HttpParams().set('page', pagina).set('size', tamanio).set('sort', 'id,asc');
     if (filtros.estadoTransaccion !== undefined) params = params.set('estadoTransaccion', filtros.estadoTransaccion);
+    if (filtros.tipoModelo) params = params.set('tipoModelo', filtros.tipoModelo);
     if (filtros.fechaDesde) params = params.set('fechaDesde', filtros.fechaDesde);
     if (filtros.fechaHasta) params = params.set('fechaHasta', filtros.fechaHasta);
     return this.http.get<Pagina<Transaccion>>(TRANSACCIONES_URL, { params });
@@ -50,8 +51,8 @@ export class TransaccionService {
     return this.http.post<Transaccion>(`${TRANSACCIONES_URL}/${id}/seniar`, { pagos });
   }
 
-  vender(id: number, pagos: PagoRequest[]): Observable<Transaccion> {
-    return this.http.post<Transaccion>(`${TRANSACCIONES_URL}/${id}/vender`, { pagos });
+  vender(id: number, datosDeVenta: VenderRequest): Observable<Transaccion> {
+    return this.http.post<Transaccion>(`${TRANSACCIONES_URL}/${id}/vender`, datosDeVenta);
   }
 
   cancelar(id: number): Observable<Transaccion> {

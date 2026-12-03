@@ -45,16 +45,12 @@ const TAMANIO_MAXIMO_MB = 2;
 
 const TAMANIO_MAXIMO_BYTES = TAMANIO_MAXIMO_MB * 1024 * 1024;
 
-// Patente argentina: vieja (ABC123) o Mercosur (AB123CD)
-const PATENTE_REGEX = /^([A-Za-z]{3}\d{3}|[A-Za-z]{2}\d{3}[A-Za-z]{2})$/;
-
 const MAXIMO_IMAGENES = 10;
 
 const MSG = {
   demasiadasImagenes: `Un vehículo puede tener hasta ${MAXIMO_IMAGENES} imágenes.`,
   imagenMuyGrande: `Cada imagen no puede superar los ${TAMANIO_MAXIMO_MB} MB.`,
   obligatorio: 'Campo obligatorio',
-  patenteInvalida: 'Formato inválido (ej: AB123CD o ABC123)',
   invalido: 'Valor inválido',
 };
 
@@ -73,7 +69,8 @@ export class VehiculoDialogComponent {
 
   protected readonly esReposicion = this.data.reponer === true;
   protected readonly esEdicion = this.vehiculo !== null && !this.esReposicion;
-  protected readonly esVendido = !this.esReposicion && this.vehiculo?.estado === EstadoVehiculo.VENDIDO;
+  // Sin stock: se puede volver a cargar stock y actualizar los precios
+  protected readonly esVendido = false;
   protected readonly combustibles = Object.values(TipoCombustible);
   protected readonly transmisiones = Object.values(TipoTransmision);
   protected readonly etiquetaCombustible = ETIQUETA_COMBUSTIBLE;
@@ -97,7 +94,7 @@ export class VehiculoDialogComponent {
   private readonly idsImagenesAEliminar: number[] = [];
 
   protected readonly formulario = this.fb.group({
-    patente: [this.esReposicion ? '' : (this.vehiculo?.patente ?? ''), [Validators.required, Validators.pattern(PATENTE_REGEX)]],
+    stock: this.fb.control<number | null>(this.vehiculo?.stock ?? 1, [Validators.required, Validators.min(1)]),
     marcaId: this.fb.control<number | null>(this.vehiculo?.marcaId ?? null, Validators.required),
     modeloId: this.fb.control<number | null>(this.vehiculo?.modeloId ?? null, Validators.required),
     anio: this.fb.control<number | null>(this.vehiculo?.anio ?? null, Validators.required),
@@ -211,7 +208,7 @@ export class VehiculoDialogComponent {
     const principalInicial = imagenesIniciales.find(imagen => imagen.esPrincipal) ?? null;
 
     const vehiculoRequest: VehiculoRequest = {
-      patente: valores.patente.trim().toUpperCase(),
+      stock: valores.stock!,
       anio: valores.anio!,
       precioAdquisicion: valores.precioAdquisicion!,
       precioVenta: valores.precioVenta!,
@@ -241,7 +238,6 @@ export class VehiculoDialogComponent {
     const errores = this.formulario.controls[campo].errors;
     if (!errores) return '';
     if (errores['required']) return MSG.obligatorio;
-    if (errores['pattern']) return MSG.patenteInvalida;
     if (errores['min']) return `El mínimo es ${errores['min'].min}`;
     if (errores['max']) return `El máximo es ${errores['max'].max}`;
     return MSG.invalido;

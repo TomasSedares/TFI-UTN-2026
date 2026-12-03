@@ -1,6 +1,6 @@
 export interface Vehiculo {
   id: number;
-  patente: string;
+  stock: number;
   modeloNombre: string;
   anio: number;
   precioVenta: number;
@@ -58,7 +58,7 @@ export const ETIQUETA_TRANSMISION: Record<TipoTransmision, string> = {
 };
 
 export interface VehiculoRequest {
-  patente: string;
+  stock: number;
   anio: number;
   precioAdquisicion: number;
   precioVenta: number;
@@ -77,6 +77,9 @@ export interface VehiculoGestion extends Omit<VehiculoRequest, 'descripcion'> {
   marcaNombre: string;
   modeloNombre: string;
   descripcion: string | null;
+  // Reservas y señas vigentes: cada una aparta una unidad del stock
+  unidadesApartadas: number;
+  stockDisponible: number;
 }
 
 export interface FiltrosVehiculo {

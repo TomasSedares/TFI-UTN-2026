@@ -1,4 +1,6 @@
 
+import { TipoModelo } from './Opciones';
+
 export enum EstadoTransaccion {
     SOLICITAR = 'SOLICITAR',
     RESERVA = 'RESERVA',
@@ -43,7 +45,9 @@ export interface Transaccion {
     marca: string;
     modelo: string;
     vehiculo_anio: number;
-    patente: string;
+    patente: string | null;
+    titular_nombre: string | null;
+    titular_apellido: string | null;
     precio_vehiculo: number;
     total_pagado: number;
     pagos: Pago[];
@@ -74,8 +78,16 @@ export interface PagoRequest {
 
 export interface FiltrosTransaccion {
     estadoTransaccion?: EstadoTransaccion;
+    tipoModelo?: TipoModelo;
     fechaDesde?: string;
     fechaHasta?: string;
+}
+
+export interface VenderRequest {
+    patente: string;
+    titularNombre: string;
+    titularApellido: string;
+    pagos: PagoRequest[];
 }
 
 export interface CrearTransaccion {
@@ -146,10 +158,12 @@ export interface AuditoriaTransaccion {
     metodoPagoNuevo: MetodoPago | null;
     estadoAnterior: EstadoTransaccion | null;
     estadoNuevo: EstadoTransaccion | null;
+    detalle: string | null;
 }
 
 export interface FiltrosAuditoria {
     transaccionId?: number;
+    tipoModelo?: TipoModelo;
     vendedorId?: number;
     fechaDesde?: string;
     fechaHasta?: string;

@@ -1,6 +1,7 @@
 package utn.programacion3.agencia_de_autos.dto.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
@@ -15,9 +16,10 @@ import java.math.BigDecimal;
 @Setter
 public class VehiculoRequestDTO {
 
-    @Schema(description = "Patente del vehículo (formato argentino)", example = "AB123CD")
-    @NotBlank(message = "La patente es obligatoria")
-    private String patente;
+    @Schema(description = "Unidades disponibles para vender (la patente se carga al momento de la venta)", example = "3", minimum = "1")
+    @NotNull(message = "El stock es obligatorio")
+    @Min(value = 1, message = "El stock debe ser de al menos 1 unidad")
+    private Integer stock;
 
     @Schema(description = "Año de fabricación del vehículo", example = "2022", minimum = "1900")
     @NotNull(message = "El año es obligatorio")

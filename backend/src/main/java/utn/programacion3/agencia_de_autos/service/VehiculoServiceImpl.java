@@ -22,6 +22,7 @@ import utn.programacion3.agencia_de_autos.exception.PatenteDuplicadaException;
 import utn.programacion3.agencia_de_autos.exception.VehiculoNoEncontradoException;
 import utn.programacion3.agencia_de_autos.mapper.VehiculoMapper;
 import utn.programacion3.agencia_de_autos.model.Modelo;
+import utn.programacion3.agencia_de_autos.model.Transaccion;
 import utn.programacion3.agencia_de_autos.model.Vehiculo;
 import utn.programacion3.agencia_de_autos.model.enums.EstadoTransaccion;
 import utn.programacion3.agencia_de_autos.model.enums.EstadoVehiculo;
@@ -53,10 +54,6 @@ public class VehiculoServiceImpl implements VehiculoService {
     @Override
     public VehiculoResponseDTO crearVehiculo(VehiculoRequestDTO request) {
 
-        if (vehiculoRepository.existsByPatente(request.getPatente())) {
-            throw new PatenteDuplicadaException();
-        }
-
         Modelo modelo = modeloRepository.findById(request.getModeloId())
                 .orElseThrow(ModeloNoEncontradoException::new);
 
@@ -65,29 +62,22 @@ public class VehiculoServiceImpl implements VehiculoService {
         Vehiculo vehiculo = vehiculoMapper.toEntity(request);
 
         vehiculo.setModelo(modelo);
+        vehiculo.setEstado(estadoPorStock(request, 0));
 
         Vehiculo vehiculoGuardado = vehiculoRepository.save(vehiculo);
 
         return vehiculoMapper.toResponse(vehiculoGuardado);
     }
 
-    // Un vehículo vendido vuelve a ponerse en venta: se crea uno nuevo y el anterior se archiva (su venta queda en el historial)
-    @Override
-    @Transactional
-    public VehiculoResponseDTO reponerEnVenta(Long idVehiculoVendido, VehiculoRequestDTO request) {
-
-        Vehiculo vehiculoVendido = vehiculoRepository.findById(idVehiculoVendido)
-                .orElseThrow(VehiculoNoEncontradoException::new);
-
-        if (vehiculoVendido.getEstado() != EstadoVehiculo.VENDIDO || Boolean.TRUE.equals(vehiculoVendido.getArchivado()))
-            throw new NegocioException("Solo se puede volver a poner en venta un vehículo vendido.");
-
-        VehiculoResponseDTO vehiculoNuevo = crearVehiculo(request);
-
-        vehiculoVendido.setArchivado(true);
-        vehiculoRepository.save(vehiculoVendido);
-
-        return vehiculoNuevo;
+    // BAJA se respeta; en cualquier otro caso el estado sale del stock y de las unidades apartadas
+    private EstadoVehiculo estadoPorStock(VehiculoRequestDTO request, long unidadesApartadas) {
+        if (request.getEstado() == EstadoVehiculo.BAJA) {
+            return EstadoVehiculo.BAJA;
+        }
+        if (request.getStock() <= 0) {
+            return EstadoVehiculo.VENDIDO;
+        }
+        return unidadesApartadas >= request.getStock() ? EstadoVehiculo.RESERVADO : EstadoVehiculo.DISPONIBLE;
     }
 
     private void validarModeloYMarcaActivos(Modelo modelo) {
@@ -166,10 +156,12 @@ public class VehiculoServiceImpl implements VehiculoService {
         Vehiculo vehiculo = vehiculoRepository.findById(id)
                 .orElseThrow(VehiculoNoEncontradoException::new);
 
-        // Un vehículo vendido, reservado o señado tiene una operación en curso: no se edita
-        if (vehiculo.getEstado() == EstadoVehiculo.VENDIDO || vehiculo.getEstado() == EstadoVehiculo.RESERVADO) {
-            throw new NegocioException("No se puede editar un vehículo "
-                    + (vehiculo.getEstado() == EstadoVehiculo.VENDIDO ? "vendido" : "reservado o señado") + ".");
+        // Con reservas o señas vigentes hay una operación en curso sobre el vehículo: no se edita
+        long unidadesApartadas = transaccionRepository.countByVehiculoIdAndEstadoTransaccionIn(
+                id, EstadoTransaccion.QUE_APARTAN_UNIDAD);
+        if (unidadesApartadas > 0) {
+            throw new NegocioException("No se puede editar un vehículo con " + unidadesApartadas
+                    + (unidadesApartadas == 1 ? " reserva o seña vigente." : " reservas o señas vigentes."));
         }
 
         Modelo modelo = modeloRepository.findById(request.getModeloId())
@@ -180,13 +172,13 @@ public class VehiculoServiceImpl implements VehiculoService {
             validarModeloYMarcaActivos(modelo);
         }
 
-        vehiculo.setPatente(request.getPatente());
+        vehiculo.setStock(request.getStock());
         vehiculo.setAnio(request.getAnio());
         vehiculo.setPrecioAdquisicion(request.getPrecioAdquisicion());
         vehiculo.setPrecioVenta(request.getPrecioVenta());
         vehiculo.setKilometraje(request.getKilometraje());
         vehiculo.setColor(request.getColor());
-        vehiculo.setEstado(request.getEstado());
+        vehiculo.setEstado(estadoPorStock(request, unidadesApartadas));
         vehiculo.setModelo(modelo);
         vehiculo.setDescripcion(request.getDescripcion());
         vehiculo.setTipoCombustible(request.getTipoCombustible());
@@ -256,28 +248,38 @@ public class VehiculoServiceImpl implements VehiculoService {
     public Page<VehiculoGestionResponseDTO> listarParaGestion(Pageable pageable) {
 
         return vehiculoRepository.findByArchivadoFalse(pageable)
-                .map(vehiculoMapper::toGestionResponse);
+                .map(vehiculo -> {
+                    VehiculoGestionResponseDTO dto = vehiculoMapper.toGestionResponse(vehiculo);
+                    long unidadesApartadas = transaccionRepository.countByVehiculoIdAndEstadoTransaccionIn(
+                            vehiculo.getId(), EstadoTransaccion.QUE_APARTAN_UNIDAD);
+                    dto.setUnidadesApartadas(unidadesApartadas);
+                    dto.setStockDisponible(Math.max(0, vehiculo.getStock() - unidadesApartadas));
+                    return dto;
+                });
     }
 
     @Override
     @Transactional(readOnly = true)
     public ReporteGananciasResponseDTO obtenerReporteGanancias() {
 
-        List<Vehiculo> vehiculos = vehiculoRepository.findAll()
-                .stream()
-                .filter(v -> v.getEstado() == EstadoVehiculo.VENDIDO)
+        List<Transaccion> ventas = transaccionRepository.findByEstadoTransaccion(EstadoTransaccion.VENDIDO);
+
+        List<ReporteGananciaVehiculoDTO> detalle = ventas.stream()
+                .map(venta -> ReporteGananciaVehiculoDTO.builder()
+                        .patente(venta.getPatente())
+                        .modelo(venta.getVehiculo().getModelo().getNombre())
+                        .precioAdquisicion(venta.getVehiculo().getPrecioAdquisicion())
+                        .precioVenta(venta.getPrecio_final())
+                        .ganancia(venta.getPrecio_final().subtract(venta.getVehiculo().getPrecioAdquisicion()))
+                        .build())
                 .toList();
 
-        List<ReporteGananciaVehiculoDTO> detalle = vehiculos.stream()
-                .map(vehiculoMapper::toReporteGanancia)
-                .toList();
-
-        BigDecimal totalInvertido = vehiculos.stream()
-                .map(Vehiculo::getPrecioAdquisicion)
+        BigDecimal totalInvertido = ventas.stream()
+                .map(venta -> venta.getVehiculo().getPrecioAdquisicion())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        BigDecimal totalVenta = vehiculos.stream()
-                .map(Vehiculo::getPrecioVenta)
+        BigDecimal totalVenta = ventas.stream()
+                .map(Transaccion::getPrecio_final)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal gananciaTotal = totalVenta.subtract(totalInvertido);
@@ -339,7 +341,8 @@ public class VehiculoServiceImpl implements VehiculoService {
 
         // Un vehículo con operaciones registradas (solicitudes, reservas, señas o ventas) no se puede borrar
         if (transaccionRepository.existsByVehiculoId(id)) {
-            throw new NegocioException("No se puede eliminar el vehículo " + vehiculo.getPatente()
+            throw new NegocioException("No se puede eliminar el vehículo " + vehiculo.getModelo().getMarca().getNombre()
+                    + " " + vehiculo.getModelo().getNombre() + " " + vehiculo.getAnio()
                     + " porque tiene transacciones asociadas (solicitudes, reservas, señas o ventas).");
         }
 

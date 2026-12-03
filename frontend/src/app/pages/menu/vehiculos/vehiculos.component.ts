@@ -57,7 +57,7 @@ export class VehiculosComponent {
 
   protected readonly isAdmin = this.auth.isAdmin;
   protected readonly EstadoVehiculo = EstadoVehiculo;
-  protected readonly columnas = ['patente', 'vehiculo', 'anio', 'precioVenta', 'estado', 'acciones'];
+  protected readonly columnas = ['vehiculo', 'anio', 'precioVenta', 'stock', 'estado', 'acciones'];
 
   readonly vehiculos = signal<Pagina<VehiculoGestion> | null>(null);
   readonly marcas = signal<Marca[]>([]);
@@ -112,21 +112,12 @@ export class VehiculosComponent {
     });
   }
 
-  // Un vehículo vendido vuelve a ponerse en venta como un vehículo nuevo: mismo formulario, datos precargados y patente vacía
-  abrirReponer(vehiculo: VehiculoGestion): void {
-    this.error.set('');
-    this.imagenService.listarPorVehiculo(vehiculo.id).subscribe({
-      next: imagenes => this.abrirFormulario(vehiculo, imagenes, true),
-      error: () => this.error.set(MSG.errorCargaImagenes),
-    });
-  }
-
-  private abrirFormulario(vehiculo: VehiculoGestion | null, imagenesExistentes: Imagen[], reponer = false): void {
+  private abrirFormulario(vehiculo: VehiculoGestion | null, imagenesExistentes: Imagen[]): void {
     this.error.set('');
     this.dialog
       .open<VehiculoDialogComponent, VehiculoDialogData, VehiculoDialogResultado>(VehiculoDialogComponent, {
         ...TAMANIO_DIALOGO_VEHICULO,
-        data: { vehiculo, marcas: this.marcas(), modelos: this.modelos(), imagenesExistentes, reponer },
+        data: { vehiculo, marcas: this.marcas(), modelos: this.modelos(), imagenesExistentes },
       })
       .afterClosed()
       .subscribe(resultado => {
@@ -134,15 +125,13 @@ export class VehiculosComponent {
 
         const guardado$ = !vehiculo
           ? this.vehiculoService.crear(resultado.vehiculo)
-          : reponer
-            ? this.vehiculoService.reponerEnVenta(vehiculo.id, resultado.vehiculo)
-            : this.vehiculoService.actualizar(vehiculo.id, resultado.vehiculo);
+          : this.vehiculoService.actualizar(vehiculo.id, resultado.vehiculo);
 
         // Primero se guarda el vehículo y después sus imágenes (necesitan el id del vehículo)
         const solicitud$ = guardado$.pipe(
           switchMap(vehiculoGuardado => this.guardarImagenes(vehiculoGuardado.id, resultado)),
         );
-        this.ejecutar(solicitud$, reponer ? MSG.repuesto : vehiculo ? MSG.actualizado : MSG.creado);
+        this.ejecutar(solicitud$, vehiculo ? MSG.actualizado : MSG.creado);
       });
   }
 
@@ -175,7 +164,7 @@ export class VehiculosComponent {
         ...TAMANIO_DIALOGO,
         data: {
           titulo: 'Eliminar vehículo',
-          mensaje: `¿Seguro que querés eliminar el vehículo ${vehiculo.patente}? Esta acción no se puede deshacer.`,
+          mensaje: `¿Seguro que querés eliminar el vehículo ${vehiculo.marcaNombre} ${vehiculo.modeloNombre} ${vehiculo.anio}? Esta acción no se puede deshacer.`,
           accion: 'Eliminar',
         },
       })
@@ -186,9 +175,9 @@ export class VehiculosComponent {
       });
   }
 
-  // Vendido, reservado o señado: tienen una operación en curso y no se editan
+  // Con reservas o señas vigentes hay una operación en curso y no se edita; sin stock se puede reponer
   protected puedeEditar(vehiculo: VehiculoGestion): boolean {
-    return vehiculo.estado !== EstadoVehiculo.VENDIDO && vehiculo.estado !== EstadoVehiculo.RESERVADO;
+    return vehiculo.unidadesApartadas === 0;
   }
 
   protected etiquetaEstado(vehiculo: VehiculoGestion): string {

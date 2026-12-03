@@ -5,9 +5,10 @@
   <mat-dialog-content class="campos">
 
     <mat-form-field appearance="outline">
-      <mat-label>Patente</mat-label>
-      <input matInput formControlName="patente" maxlength="7" placeholder="AB123CD">
-      <mat-error>{{ mensajeError('patente') }}</mat-error>
+      <mat-label>Stock (unidades)</mat-label>
+      <input matInput type="number" min="1" step="1" formControlName="stock">
+      <mat-hint>La patente se carga al vender cada unidad</mat-hint>
+      <mat-error>{{ mensajeError('stock') }}</mat-error>
     </mat-form-field>
 
     <mat-form-field appearance="outline">

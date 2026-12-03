@@ -46,6 +46,10 @@ public class AuditoriaTransaccionService {
     }
 
     public void registrarCambio(Transaccion anterior, Transaccion nueva) {
+        registrarCambio(anterior, nueva, null);
+    }
+
+    public void registrarCambio(Transaccion anterior, Transaccion nueva, String detalle) {
 
         AuditoriaTransaccion auditoria = AuditoriaTransaccion.builder()
                 .transaccion_id(anterior.getId())
@@ -56,6 +60,7 @@ public class AuditoriaTransaccionService {
                 .metodoPagoNuevo(nueva.getMetodoPago())
                 .estadoAnterior(anterior.getEstadoTransaccion())
                 .estadoNuevo(nueva.getEstadoTransaccion())
+                .detalle(detalle)
                 .build();
 
         repository.save(auditoria);

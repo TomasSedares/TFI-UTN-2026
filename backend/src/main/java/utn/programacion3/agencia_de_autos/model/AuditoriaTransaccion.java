@@ -41,4 +41,8 @@ public class AuditoriaTransaccion {
 
     @Enumerated(EnumType.STRING)
     private EstadoTransaccion estadoNuevo;
+
+    // Cómo se pagó la operación (métodos y montos) y, en una venta, patente y titular
+    @Column(length = 500)
+    private String detalle;
 }

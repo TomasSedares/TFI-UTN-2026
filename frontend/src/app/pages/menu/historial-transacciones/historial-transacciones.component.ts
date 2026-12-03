@@ -24,11 +24,13 @@ import {
 import { Usuario } from '../../../models/Usuario';
 import { Pagina } from '../../../models/Vehiculo';
 import { AuditoriaService } from '../../../services/auditoria.service';
+import { ETIQUETA_TIPO_MODELO, TipoModelo } from '../../../models/Opciones';
 import { UsuarioService } from '../../../services/usuario.service';
 
 interface FormularioFiltros {
   transaccionId: number | null;
   vendedorId: number | null;
+  tipoModelo: TipoModelo | null;
   fechaDesde: Date | null;
   fechaHasta: Date | null;
   precioFinalAnterior: number | null;
@@ -78,10 +80,12 @@ export class HistorialTransaccionesComponent {
   private readonly usuarioService = inject(UsuarioService);
 
   protected readonly estados = Object.values(EstadoTransaccion);
+  protected readonly tiposDeVehiculo = Object.values(TipoModelo);
+  protected readonly etiquetaTipoModelo = ETIQUETA_TIPO_MODELO;
   protected readonly metodosPago = Object.values(MetodoPago);
   protected readonly etiquetaEstado = ETIQUETA_ESTADO;
   protected readonly etiquetaMetodoPago = ETIQUETA_METODO_PAGO;
-  protected readonly columnas = ['fecha', 'vendedor', 'estado', 'precio', 'metodoPago'];
+  protected readonly columnas = ['fecha', 'vendedor', 'estado', 'precio', 'metodoPago', 'detalle'];
   protected readonly pageSize = 10;
 
   // Dos vistas: cambios de transacciones y altas/bajas de usuarios
@@ -209,6 +213,7 @@ export class HistorialTransaccionesComponent {
     return {
       transaccionId: f.transaccionId ?? undefined,
       vendedorId: f.vendedorId ?? undefined,
+      tipoModelo: f.tipoModelo ?? undefined,
       fechaDesde: f.fechaDesde ? formatDate(f.fechaDesde, FORMATO_FECHA_API, 'en-US') : undefined,
       fechaHasta: f.fechaHasta ? formatDate(f.fechaHasta, FORMATO_FECHA_API, 'en-US') : undefined,
       precioFinalAnterior: f.precioFinalAnterior ?? undefined,
@@ -224,6 +229,7 @@ export class HistorialTransaccionesComponent {
     return {
       transaccionId: null,
       vendedorId: null,
+      tipoModelo: null,
       fechaDesde: null,
       fechaHasta: null,
       precioFinalAnterior: null,

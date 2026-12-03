@@ -42,6 +42,14 @@ public class Transaccion {
 
     private BigDecimal precio_final;
 
+    // Datos del vehículo vendido: se cargan al concretar la venta
+    @Column(unique = true)
+    private String patente;
+
+    private String titular_nombre;
+
+    private String titular_apellido;
+
     @Builder.Default
     private BigDecimal comision_calculada = BigDecimal.ZERO;
 

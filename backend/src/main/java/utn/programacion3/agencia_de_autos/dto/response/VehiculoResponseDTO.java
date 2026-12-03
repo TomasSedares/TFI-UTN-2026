@@ -18,7 +18,7 @@ import java.util.List;
 @Builder
 @JsonPropertyOrder({
         "id",
-        "patente",
+        "stock",
         "modeloNombre",
         "anio",
         "precioVenta",
@@ -40,7 +40,7 @@ public class VehiculoResponseDTO {
 
  private Long id;
 
- private String patente;
+ private Integer stock;
 
  private String modeloNombre;
 

@@ -12,5 +12,4 @@ public class ImagenVehiculoResponseDTO {
     private Long id;
     private String url;
     private Boolean esPrincipal;
-    private String patenteVehiculo;
 }

@@ -9,6 +9,7 @@ import utn.programacion3.agencia_de_autos.dto.request.AsignarVisitaRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.EditarTransaccionRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.PagoRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.RegistrarPagosRequestDTO;
+import utn.programacion3.agencia_de_autos.dto.request.RegistrarVentaRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.SolicitudTransaccionRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.TransaccionFilterDTO;
 import utn.programacion3.agencia_de_autos.dto.request.TransaccionRequestDTO;
@@ -40,6 +41,7 @@ import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 
@@ -60,6 +62,9 @@ public class TransaccionService {
     public static final int MAXIMO_VISITAS_POR_SEMANA = 3;
     public static final int DIAS_PARA_CONCRETAR = 7;
     public static final int DIAS_MAXIMOS_HASTA_LA_VISITA = 14;
+
+    // Separación mínima entre dos visitas del mismo vendedor (vendedores distintos pueden coincidir)
+    public static final int HORAS_MINIMAS_ENTRE_VISITAS = 2;
 
     public static final BigDecimal comision_vendedores = new BigDecimal("0.05");   // 5%
 
@@ -114,10 +119,12 @@ public class TransaccionService {
         transaccion.setPrecio_final(vehiculo.getPrecioVenta());
         transaccion.setFecha_reserva(LocalDateTime.now());
 
-        vehiculoService.cambiarEstadoEntity(dto.getVehiculo_id(), EstadoVehiculo.RESERVADO);
         Transaccion transaccionGuardada = transaccionRepository.save(transaccion);
+        Vehiculo vehiculoActualizado = actualizarDisponibilidadDelVehiculo(transaccionGuardada, EstadoTransaccion.RESERVA);
         auditoriaTransaccionService.registrarCreacion(transaccionGuardada);
-        cancelarOtrasSolicitudes(transaccionGuardada);
+        // Las solicitudes pendientes solo se cancelan si la reserva dejó al vehículo sin unidades libres
+        if (vehiculoActualizado.getEstado() == EstadoVehiculo.RESERVADO)
+            cancelarOtrasSolicitudes(transaccionGuardada);
 
         return aRespuesta(transaccionGuardada);
     }
@@ -162,6 +169,9 @@ public class TransaccionService {
             throw new NegocioException("La visita no puede agendarse con más de "
                     + DIAS_MAXIMOS_HASTA_LA_VISITA + " días de anticipación");
 
+        if (dto.getFechaVisita() != null)
+            validarSinChoqueDeHorario(vendedor.getId(), transaccion.getId(), dto.getFechaVisita());
+
         // Si ya tenía fecha de visita, el aviso al cliente es una reprogramación
         boolean esReprogramacion = transaccion.getFecha_visita() != null;
 
@@ -187,6 +197,23 @@ public class TransaccionService {
         Transaccion transaccionGuardada = transaccionRepository.save(transaccion);
         avisarVisitaAlCliente(transaccionGuardada, esReprogramacion);
         return aRespuesta(transaccionGuardada);
+    }
+
+    // Un vendedor no puede tener dos visitas pendientes con menos de 2 horas de diferencia (sí varias en el mismo día)
+    private void validarSinChoqueDeHorario(Long vendedorId, Long transaccionId, LocalDateTime fechaVisita) {
+        List<Transaccion> visitasCercanas = transaccionRepository.buscarVisitasEntre(
+                vendedorId,
+                EstadoTransaccion.SOLICITAR,
+                transaccionId,
+                fechaVisita.minusHours(HORAS_MINIMAS_ENTRE_VISITAS),
+                fechaVisita.plusHours(HORAS_MINIMAS_ENTRE_VISITAS));
+
+        if (!visitasCercanas.isEmpty()) {
+            LocalDateTime visitaEnConflicto = visitasCercanas.get(0).getFecha_visita();
+            throw new NegocioException("El vendedor ya tiene una visita el "
+                    + visitaEnConflicto.format(DateTimeFormatter.ofPattern("dd/MM 'a las' HH:mm"))
+                    + ". Entre dos visitas tiene que haber al menos " + HORAS_MINIMAS_ENTRE_VISITAS + " horas de diferencia.");
+        }
     }
 
     // Arma los datos como texto simple (el envío corre en otro hilo) y manda el correo al cliente
@@ -278,6 +305,7 @@ public class TransaccionService {
                 if (dto.getFechaVisita().isAfter(LocalDateTime.now().plusDays(DIAS_MAXIMOS_HASTA_LA_VISITA)))
                     throw new NegocioException("La visita no puede agendarse con más de "
                             + DIAS_MAXIMOS_HASTA_LA_VISITA + " días de anticipación");
+                validarSinChoqueDeHorario(transaccion.getVendedor().getId(), transaccion.getId(), dto.getFechaVisita());
                 transaccion.setFecha_visita(dto.getFechaVisita());
             }
         } else if (dto.getMetodoPago() != null) {
@@ -356,17 +384,23 @@ public class TransaccionService {
         transaccion.setMetodoPago(dto.getPagos().get(0).getMetodoPago());
         transaccion.setEstadoTransaccion(EstadoTransaccion.SENIADO);
 
-        auditoriaTransaccionService.registrarCambio(snapshotAnterior, transaccion);
+        auditoriaTransaccionService.registrarCambio(snapshotAnterior, transaccion, "Seña: " + describirPagos(dto));
 
         return aRespuesta(transaccionRepository.save(transaccion));
     }
 
     // Concreta la venta: los pagos nuevos más lo ya señado tienen que cubrir exactamente el precio del vehículo
     @Transactional
-    public TransaccionResponseDTO registrarVenta(Long id, RegistrarPagosRequestDTO dto) {
+    public TransaccionResponseDTO registrarVenta(Long id, RegistrarVentaRequestDTO dto) {
 
         Transaccion transaccion = buscarEntityPorId(id);
         validarQuePuedeRecibirPagos(transaccion, "vender");
+
+        String patenteNormalizada = normalizarPatente(dto.getPatente());
+        if (!PATRON_PATENTE.matcher(patenteNormalizada).matches())
+            throw new NegocioException("La patente no tiene un formato válido (AAA123 o AB123CD).");
+        if (transaccionRepository.existsByPatente(patenteNormalizada))
+            throw new NegocioException("Ya hay una venta registrada con la patente " + patenteNormalizada + ".");
 
         BigDecimal precioVehiculo = transaccion.getVehiculo().getPrecioVenta();
         BigDecimal montoNuevo = sumarMontos(dto);
@@ -381,12 +415,58 @@ public class TransaccionService {
 
         transaccion.setPrecio_final(precioVehiculo);
         transaccion.setMetodoPago(dto.getPagos().get(0).getMetodoPago());
+        transaccion.setPatente(patenteNormalizada);
+        transaccion.setTitular_nombre(dto.getTitularNombre().trim());
+        transaccion.setTitular_apellido(dto.getTitularApellido().trim());
         transaccion.setFecha_venta(LocalDate.now());
         asignacionCambioDeEstado(transaccion, EstadoTransaccion.VENDIDO);
 
-        auditoriaTransaccionService.registrarCambio(snapshotAnterior, transaccion);
+        auditoriaTransaccionService.registrarCambio(snapshotAnterior, transaccion,
+                "Venta: " + describirPagos(dto) + " · Patente " + patenteNormalizada
+                        + " · Titular " + transaccion.getTitular_nombre() + " " + transaccion.getTitular_apellido());
 
         return aRespuesta(transaccionRepository.save(transaccion));
+    }
+
+    // Patentes argentinas: formato viejo (AAA123) y Mercosur (AB123CD). No existe una API pública
+    // para consultar patentes, así que se valida el formato y que no se repita entre las ventas de la agencia.
+    private static final java.util.regex.Pattern PATRON_PATENTE =
+            java.util.regex.Pattern.compile("^[A-Z]{3}[0-9]{3}$|^[A-Z]{2}[0-9]{3}[A-Z]{2}$");
+
+    // Ej: "Efectivo $5000000 + Transferencia $17500000"
+    private String describirPagos(RegistrarPagosRequestDTO dto) {
+        return dto.getPagos().stream()
+                .map(pago -> {
+                    String nombreMetodo = pago.getMetodoPago().name();
+                    return nombreMetodo.charAt(0) + nombreMetodo.substring(1).toLowerCase()
+                            + " $" + pago.getMonto().toPlainString();
+                })
+                .collect(java.util.stream.Collectors.joining(" + "));
+    }
+
+    private String normalizarPatente(String patente) {
+        return patente.replaceAll("[\\s-]", "").toUpperCase();
+    }
+
+    // Recalcula el estado del vehículo según su stock y las unidades apartadas por reservas/señas vigentes.
+    // Al venderse una unidad se descuenta del stock: si no queda ninguna, el vehículo sale del catálogo.
+    private Vehiculo actualizarDisponibilidadDelVehiculo(Transaccion transaccion, EstadoTransaccion nuevoEstado) {
+
+        Vehiculo vehiculo = vehiculoService.obtenerVehiculoEntityPorId(transaccion.getVehiculo().getId());
+
+        long otrasUnidadesApartadas = transaccion.getId() == null
+                ? transaccionRepository.countByVehiculoIdAndEstadoTransaccionIn(
+                        vehiculo.getId(), EstadoTransaccion.QUE_APARTAN_UNIDAD)
+                : transaccionRepository.countByVehiculoIdAndEstadoTransaccionInAndIdNot(
+                        vehiculo.getId(), EstadoTransaccion.QUE_APARTAN_UNIDAD, transaccion.getId());
+
+        if (nuevoEstado == EstadoTransaccion.VENDIDO)
+            vehiculo.setStock(Math.max(0, vehiculo.getStock() - 1));
+
+        long unidadesApartadas = otrasUnidadesApartadas
+                + (EstadoTransaccion.QUE_APARTAN_UNIDAD.contains(nuevoEstado) ? 1 : 0);
+
+        return vehiculoService.cambiarEstadoEntity(vehiculo.getId(), vehiculo.estadoSegunStock(unidadesApartadas));
     }
 
     private void validarQuePuedeRecibirPagos(Transaccion transaccion, String accion) {
@@ -434,27 +514,27 @@ public class TransaccionService {
 
     private void asignacionCambioDeEstado(Transaccion transaccion, EstadoTransaccion nuevoEstado) {
 
-        Long vehiculo_id = transaccion.getVehiculo().getId();
-
         if (transaccion.getEstadoTransaccion() == EstadoTransaccion.VENDIDO) {
             throw new TransaccionNoModificableException("No se puede cambiar el estado de una Transaccion en VENDIDO");
         }
 
         if (nuevoEstado == EstadoTransaccion.VENDIDO) {
-            vehiculoService.cambiarEstadoEntity(vehiculo_id, EstadoVehiculo.VENDIDO);
+            actualizarDisponibilidadDelVehiculo(transaccion, nuevoEstado);
 
             // Calcula automaticamente la comision del vendedor cuando se concreta la venta
             transaccion.setComision_calculada(calcularComision(transaccion.getPrecio_final()));
 
         } else if (nuevoEstado == EstadoTransaccion.CANCELADO) {
             if (transaccion.getEstadoTransaccion() != EstadoTransaccion.SOLICITAR)
-                vehiculoService.cambiarEstadoEntity(vehiculo_id, EstadoVehiculo.DISPONIBLE);
+                actualizarDisponibilidadDelVehiculo(transaccion, nuevoEstado);
 
         } else {
-            vehiculoService.cambiarEstadoEntity(vehiculo_id, EstadoVehiculo.RESERVADO);
+            Vehiculo vehiculoActualizado = actualizarDisponibilidadDelVehiculo(transaccion, nuevoEstado);
             if (nuevoEstado == EstadoTransaccion.RESERVA && transaccion.getEstadoTransaccion() != EstadoTransaccion.RESERVA)
                 transaccion.setFecha_reserva(LocalDateTime.now());
-            cancelarOtrasSolicitudes(transaccion);
+            // Las otras solicitudes solo se cancelan si ya no quedan unidades libres
+            if (vehiculoActualizado.getEstado() == EstadoVehiculo.RESERVADO)
+                cancelarOtrasSolicitudes(transaccion);
         }
 
         transaccion.setEstadoTransaccion(nuevoEstado);
@@ -490,7 +570,7 @@ public class TransaccionService {
                         .marca(venta.getVehiculo().getModelo().getMarca().getNombre())
                         .modelo(venta.getVehiculo().getModelo().getNombre())
                         .anio(venta.getVehiculo().getAnio())
-                        .patente(venta.getVehiculo().getPatente())
+                        .patente(venta.getPatente())
                         .fecha_venta(venta.getFecha_venta())
                         .precio_final(venta.getPrecio_final())
                         .comision(venta.getComision_calculada())

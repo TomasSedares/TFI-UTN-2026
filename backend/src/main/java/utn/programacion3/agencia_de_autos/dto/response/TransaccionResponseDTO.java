@@ -43,6 +43,10 @@ public class TransaccionResponseDTO {
 
     private String patente;
 
+    private String titular_nombre;
+
+    private String titular_apellido;
+
     private Long cliente_id;
 
     private String cliente_email;

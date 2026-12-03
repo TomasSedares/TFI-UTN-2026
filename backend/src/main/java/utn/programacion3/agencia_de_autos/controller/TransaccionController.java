@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 import utn.programacion3.agencia_de_autos.dto.request.AsignarVisitaRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.EditarTransaccionRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.RegistrarPagosRequestDTO;
+import utn.programacion3.agencia_de_autos.dto.request.RegistrarVentaRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.SolicitudTransaccionRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.TransaccionFilterDTO;
 import utn.programacion3.agencia_de_autos.dto.request.TransaccionRequestDTO;
@@ -207,7 +208,7 @@ public class TransaccionController {
     @PostMapping("/{id}/vender")
     public ResponseEntity<TransaccionResponseDTO> venderTransaccionPorid(
             @PathVariable Long id,
-            @Valid @RequestBody RegistrarPagosRequestDTO dto) {
+            @Valid @RequestBody RegistrarVentaRequestDTO dto) {
         return ResponseEntity.ok(transaccionService.registrarVenta(id, dto));
     }
 

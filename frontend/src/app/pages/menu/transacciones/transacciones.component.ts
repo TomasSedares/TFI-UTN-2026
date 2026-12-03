@@ -30,10 +30,12 @@ import {
 } from '../../../models/Transacciones';
 import { MatButton } from '@angular/material/button';
 import { AuthService } from '../../../services/auth.service';
+import { ETIQUETA_TIPO_MODELO, TipoModelo } from '../../../models/Opciones';
 import { UsuarioService } from '../../../services/usuario.service';
 import {
   AccionMontoDialogComponent,
   AccionMontoDialogData,
+  ResultadoAccionMonto,
 } from '../../../components/accion-monto-dialog/accion-monto-dialog.component';
 import {
   RegistrarReservaDialogComponent,
@@ -106,6 +108,9 @@ export class TransaccionesComponent {
   readonly error = signal('');
   readonly mensaje = signal('');
   readonly estadoActivo = signal<EstadoTransaccion | null>(null);
+  readonly tipoModeloActivo = signal<TipoModelo | null>(null);
+  protected readonly tiposDeVehiculo = Object.values(TipoModelo);
+  protected readonly etiquetaTipoModelo = ETIQUETA_TIPO_MODELO;
   readonly vendedorId = signal<number | null>(null);
 
   readonly pageSize = 10;
@@ -129,6 +134,7 @@ export class TransaccionesComponent {
 
     const filtros: FiltrosTransaccion = {
       estadoTransaccion: this.estadoActivo() ?? undefined,
+      tipoModelo: this.tipoModeloActivo() ?? undefined,
       fechaDesde: this.fechaDesde ? this.transaccionService.formatearFecha(this.fechaDesde) : undefined,
       fechaHasta: this.fechaHasta ? this.transaccionService.formatearFecha(this.fechaHasta) : undefined,
     };
@@ -143,6 +149,11 @@ export class TransaccionesComponent {
         this.cargando.set(false);
       },
     });
+  }
+
+  filtrarTipoModelo(tipoModelo: TipoModelo | null): void {
+    this.tipoModeloActivo.set(tipoModelo);
+    this.recargarDesdeInicio();
   }
 
   filtrarEstado(estado: EstadoTransaccion | null): void {
@@ -173,16 +184,21 @@ export class TransaccionesComponent {
   abrirAccion(tipo: 'senia' | 'venta', transaccion: Transaccion): void {
     this.error.set('');
     this.dialog
-      .open<AccionMontoDialogComponent, AccionMontoDialogData, PagoRequest[]>(AccionMontoDialogComponent, {
+      .open<AccionMontoDialogComponent, AccionMontoDialogData, ResultadoAccionMonto>(AccionMontoDialogComponent, {
         ...TAMANIO_DIALOGO_PAGOS,
         data: { tipo, transaccion },
       })
       .afterClosed()
-      .subscribe(pagos => {
-        if (!pagos?.length) return;
+      .subscribe(resultado => {
+        if (!resultado?.pagos.length) return;
         const solicitud = tipo === 'senia'
-          ? this.transaccionService.senar(transaccion.id, pagos)
-          : this.transaccionService.vender(transaccion.id, pagos);
+          ? this.transaccionService.senar(transaccion.id, resultado.pagos)
+          : this.transaccionService.vender(transaccion.id, {
+              patente: resultado.patente ?? '',
+              titularNombre: resultado.titularNombre ?? '',
+              titularApellido: resultado.titularApellido ?? '',
+              pagos: resultado.pagos,
+            });
         this.ejecutar(solicitud, tipo === 'senia' ? MSG.senia : MSG.venta);
       });
   }
@@ -357,7 +373,7 @@ export class TransaccionesComponent {
   }
 
   protected contactoCliente(transaccion: Transaccion): string {
-    const asunto = encodeURIComponent(`${ASUNTO_CONTACTO} ${transaccion.patente}`);
+    const asunto = encodeURIComponent(`${ASUNTO_CONTACTO} ${transaccion.marca} ${transaccion.modelo}`);
     return `mailto:${transaccion.cliente_email}?subject=${asunto}`;
   }
 

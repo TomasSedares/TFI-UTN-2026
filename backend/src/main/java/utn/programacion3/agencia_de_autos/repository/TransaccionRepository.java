@@ -21,6 +21,15 @@ public interface TransaccionRepository extends
 
     boolean existsByVehiculoId(Long vehiculoId);
 
+    boolean existsByPatente(String patente);
+
+    List<Transaccion> findByEstadoTransaccion(EstadoTransaccion estadoTransaccion);
+
+    // Unidades de un vehículo apartadas por reservas/señas vigentes
+    long countByVehiculoIdAndEstadoTransaccionIn(Long vehiculoId, java.util.Collection<EstadoTransaccion> estados);
+
+    long countByVehiculoIdAndEstadoTransaccionInAndIdNot(Long vehiculoId, java.util.Collection<EstadoTransaccion> estados, Long id);
+
     boolean existsByVehiculoIdAndClienteEmailAndEstadoTransaccionNot(
             Long vehiculoId,
             String clienteEmail,
@@ -36,6 +45,17 @@ public interface TransaccionRepository extends
             EstadoTransaccion estadoTransaccion,
             Long id
     );
+
+    // Visitas pendientes del vendedor que caen estrictamente entre "desde" y "hasta" (sin contar la propia transacción)
+    @Query("SELECT t FROM Transaccion t WHERE t.vendedor.id = :vendedorId AND t.estadoTransaccion = :estado " +
+            "AND t.id <> :transaccionId AND t.fecha_visita > :desde AND t.fecha_visita < :hasta " +
+            "ORDER BY t.fecha_visita")
+    List<Transaccion> buscarVisitasEntre(
+            @Param("vendedorId") Long vendedorId,
+            @Param("estado") EstadoTransaccion estado,
+            @Param("transaccionId") Long transaccionId,
+            @Param("desde") LocalDateTime desde,
+            @Param("hasta") LocalDateTime hasta);
 
     @Query("SELECT COUNT(t) FROM Transaccion t WHERE t.vendedor.id = :vendedorId AND t.fecha_asignacion >= :desde")
     long contarAsignacionesDesde(@Param("vendedorId") Long vendedorId, @Param("desde") LocalDateTime desde);

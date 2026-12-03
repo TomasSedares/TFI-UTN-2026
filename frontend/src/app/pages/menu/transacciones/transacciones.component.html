@@ -17,6 +17,15 @@
 
   <div class="date-filters">
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Tipo de vehículo</mat-label>
+      <mat-select [value]="tipoModeloActivo()" (selectionChange)="filtrarTipoModelo($event.value)">
+        <mat-option [value]="null">Todos</mat-option>
+        @for (tipo of tiposDeVehiculo; track tipo) {
+          <mat-option [value]="tipo">{{ etiquetaTipoModelo[tipo] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Desde</mat-label>
       <input matInput [matDatepicker]="pickerDesde" [(ngModel)]="fechaDesde" [max]="fechaHasta"
         (dateChange)="aplicarFechas()">
@@ -47,7 +56,7 @@
 
         <ng-container matColumnDef="patente">
           <th mat-header-cell *matHeaderCellDef>Patente</th>
-          <td mat-cell *matCellDef="let t">{{ t.patente }}</td>
+          <td mat-cell *matCellDef="let t">{{ t.patente || '—' }}</td>
         </ng-container>
 
         <ng-container matColumnDef="cliente">

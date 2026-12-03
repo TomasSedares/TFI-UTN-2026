@@ -46,8 +46,8 @@
 
                 <dl class="ficha-tecnica">
                     <div>
-                        <dt>Patente</dt>
-                        <dd>{{ vehiculo.patente }}</dd>
+                        <dt>Stock</dt>
+                        <dd>{{ vehiculo.stock }} {{ vehiculo.stock === 1 ? 'unidad' : 'unidades' }}</dd>
                     </div>
                     <div>
                         <dt>Año</dt>

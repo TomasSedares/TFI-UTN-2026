@@ -1,5 +1,5 @@
 export default interface Vehicle {
-  patente: string;
+  stock: number;
   anio: number;
   precioAdquisicion: number;
   precioVenta: number;

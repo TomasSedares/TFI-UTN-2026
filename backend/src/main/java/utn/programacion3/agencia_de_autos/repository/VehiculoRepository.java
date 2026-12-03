@@ -16,11 +16,7 @@ public interface VehiculoRepository extends
         JpaRepository<Vehiculo, Long>,
         JpaSpecificationExecutor<Vehiculo> {
 
-    boolean existsByPatente(String patente);
-
     Page<Vehiculo> findByArchivadoFalse(Pageable pageable);
-
-    Optional<Vehiculo> findByPatente(String patente);
 
     long countByEstado(EstadoVehiculo estado);
 

@@ -27,8 +27,10 @@ public class Vehiculo {
     @Column(name = "id_vehiculo")
     private Long id;
 
-    @Column(nullable = false, unique = true)
-    private String patente;
+    // Unidades que quedan para vender (cada venta descuenta una). La patente se carga al vender, en la transacción
+    @Column(nullable = false)
+    @Builder.Default
+    private Integer stock = 1;
 
     @Column(nullable = false)
     private Integer anio;
@@ -78,4 +80,15 @@ public class Vehiculo {
 
     @OneToMany(mappedBy = "vehiculo")
     private List<ImagenVehiculo> imagenes;
+
+    // Estado que corresponde según el stock y las unidades apartadas por reservas/señas vigentes
+    public EstadoVehiculo estadoSegunStock(long unidadesApartadas) {
+        if (estado == EstadoVehiculo.BAJA) {
+            return EstadoVehiculo.BAJA;
+        }
+        if (stock == null || stock <= 0) {
+            return EstadoVehiculo.VENDIDO;
+        }
+        return unidadesApartadas >= stock ? EstadoVehiculo.RESERVADO : EstadoVehiculo.DISPONIBLE;
+    }
 }
