@@ -45,7 +45,11 @@ export interface Transaccion {
     marca: string;
     modelo: string;
     vehiculo_anio: number;
-    patente: string;
+    patente: string | null;
+    titular_nombre: string | null;
+    titular_apellido: string | null;
+    fecha_vencimiento: string | null;
+    motivo_cancelacion: string | null;
     precio_vehiculo: number;
     total_pagado: number;
     pagos: Pago[];
@@ -79,6 +83,22 @@ export interface FiltrosTransaccion {
     tipoModelo?: TipoModelo;
     fechaDesde?: string;
     fechaHasta?: string;
+}
+
+export interface ExtenderReservaRequest {
+    dias: number;
+    motivo: string;
+}
+
+export interface ReponerEnVentaRequest {
+    motivo: string;
+}
+
+export interface VenderRequest {
+    patente: string;
+    titularNombre: string;
+    titularApellido: string;
+    pagos: PagoRequest[];
 }
 
 export interface CrearTransaccion {
@@ -149,6 +169,7 @@ export interface AuditoriaTransaccion {
     metodoPagoNuevo: MetodoPago | null;
     estadoAnterior: EstadoTransaccion | null;
     estadoNuevo: EstadoTransaccion | null;
+    detalle: string | null;
 }
 
 export interface FiltrosAuditoria {

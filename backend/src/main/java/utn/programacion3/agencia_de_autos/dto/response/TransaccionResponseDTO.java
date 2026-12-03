@@ -47,6 +47,10 @@ public class TransaccionResponseDTO {
 
     private String titular_apellido;
 
+    private LocalDateTime fecha_vencimiento;
+
+    private String motivo_cancelacion;
+
     private Long cliente_id;
 
     private String cliente_email;

@@ -8,7 +8,9 @@ import org.springframework.stereotype.Service;
 import utn.programacion3.agencia_de_autos.dto.request.AsignarVisitaRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.EditarTransaccionRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.PagoRequestDTO;
+import utn.programacion3.agencia_de_autos.dto.request.ExtenderReservaRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.RegistrarPagosRequestDTO;
+import utn.programacion3.agencia_de_autos.dto.request.ReponerEnVentaRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.RegistrarVentaRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.SolicitudTransaccionRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.TransaccionFilterDTO;
@@ -61,6 +63,9 @@ public class TransaccionService {
     // Reglas de negocio de visitas y reservas
     public static final int MAXIMO_VISITAS_POR_SEMANA = 3;
     public static final int DIAS_PARA_CONCRETAR = 7;
+
+    // Una reserva vale 14 días y se puede extender de a 1 a 14 días, todas las veces que haga falta
+    public static final int DIAS_VIGENCIA_RESERVA = 14;
     public static final int DIAS_MAXIMOS_HASTA_LA_VISITA = 14;
 
     // Separación mínima entre dos visitas del mismo vendedor (vendedores distintos pueden coincidir)
@@ -117,7 +122,7 @@ public class TransaccionService {
         transaccion.setVendedor(vendedor);
         // El precio de la transacción siempre es el precio de venta del vehículo
         transaccion.setPrecio_final(vehiculo.getPrecioVenta());
-        transaccion.setFecha_reserva(LocalDateTime.now());
+        iniciarReserva(transaccion);
 
         Transaccion transaccionGuardada = transaccionRepository.save(transaccion);
         Vehiculo vehiculoActualizado = actualizarDisponibilidadDelVehiculo(transaccionGuardada, EstadoTransaccion.RESERVA);
@@ -428,6 +433,68 @@ public class TransaccionService {
         return aRespuesta(transaccionRepository.save(transaccion));
     }
 
+    private void iniciarReserva(Transaccion transaccion) {
+        LocalDateTime ahora = LocalDateTime.now();
+        transaccion.setFecha_reserva(ahora);
+        transaccion.setFecha_vencimiento(ahora.plusDays(DIAS_VIGENCIA_RESERVA));
+    }
+
+    // El vendedor extiende una reserva vigente explicando el motivo; queda registrado en el historial
+    @Transactional
+    public TransaccionResponseDTO extenderReserva(Long id, ExtenderReservaRequestDTO dto) {
+
+        Transaccion transaccion = buscarEntityPorId(id);
+
+        if (transaccion.getEstadoTransaccion() != EstadoTransaccion.RESERVA)
+            throw new TransaccionNoModificableException("Solo se puede extender una reserva (las señas no vencen)");
+
+        LocalDateTime ahora = LocalDateTime.now();
+        LocalDateTime vencimientoActual = transaccion.getFecha_vencimiento() != null
+                ? transaccion.getFecha_vencimiento()
+                : (transaccion.getFecha_reserva() != null
+                        ? transaccion.getFecha_reserva().plusDays(DIAS_VIGENCIA_RESERVA) : ahora);
+        LocalDateTime nuevoVencimiento = (vencimientoActual.isAfter(ahora) ? vencimientoActual : ahora)
+                .plusDays(dto.getDias());
+
+        Transaccion snapshotAnterior = crearSnapshot(transaccion);
+        transaccion.setFecha_vencimiento(nuevoVencimiento);
+
+        auditoriaTransaccionService.registrarCambio(snapshotAnterior, transaccion,
+                "Reserva extendida " + dto.getDias() + (dto.getDias() == 1 ? " día" : " días") + " (vence el "
+                        + nuevoVencimiento.toLocalDate().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                        + "). Motivo: " + dto.getMotivo().trim());
+
+        return aRespuesta(transaccionRepository.save(transaccion));
+    }
+
+    // Cancela una reserva o seña vigente y libera la unidad: el vehículo vuelve a estar a la venta.
+    // La seña abonada NO se reintegra (queda registrada en el historial).
+    @Transactional
+    public TransaccionResponseDTO reponerEnVenta(Long id, ReponerEnVentaRequestDTO dto) {
+
+        Transaccion transaccion = buscarEntityPorId(id);
+
+        if (!EstadoTransaccion.QUE_APARTAN_UNIDAD.contains(transaccion.getEstadoTransaccion()))
+            throw new TransaccionNoModificableException(
+                    "Solo se puede volver a poner en venta un vehículo con una reserva o seña vigente");
+
+        BigDecimal montoAbonado = pagoTransaccionRepository.sumarMontosPorTransaccion(id);
+        EstadoTransaccion estadoAnterior = transaccion.getEstadoTransaccion();
+
+        Transaccion snapshotAnterior = crearSnapshot(transaccion);
+        transaccion.setMotivo_cancelacion(dto.getMotivo().trim());
+        asignacionCambioDeEstado(transaccion, EstadoTransaccion.CANCELADO);
+
+        String detalle = "Vehículo vuelto a poner en venta (" + (estadoAnterior == EstadoTransaccion.SENIADO ? "seña" : "reserva")
+                + " cancelada). Motivo: " + dto.getMotivo().trim();
+        if (montoAbonado != null && montoAbonado.signum() > 0)
+            detalle += " · Seña de $" + montoAbonado.toPlainString() + " no reintegrada";
+
+        auditoriaTransaccionService.registrarCambio(snapshotAnterior, transaccion, detalle);
+
+        return aRespuesta(transaccionRepository.save(transaccion));
+    }
+
     // Patentes argentinas: formato viejo (AAA123) y Mercosur (AB123CD). No existe una API pública
     // para consultar patentes, así que se valida el formato y que no se repita entre las ventas de la agencia.
     private static final java.util.regex.Pattern PATRON_PATENTE =
@@ -494,7 +561,7 @@ public class TransaccionService {
         pagoTransaccionRepository.saveAll(pagosNuevos);
     }
 
-    // Cancela las visitas asignadas y las reservas que no avanzaron en DIAS_PARA_CONCRETAR días.
+    // Cancela las visitas asignadas (DIAS_PARA_CONCRETAR días) y las reservas cuyo vencimiento ya pasó.
     // Las transacciones señadas no vencen porque ya hay dinero de por medio.
     @Transactional
     public void cancelarVencidas() {
@@ -502,12 +569,13 @@ public class TransaccionService {
 
         List<Transaccion> vencidas = new java.util.ArrayList<>();
         vencidas.addAll(transaccionRepository.buscarAsignadasAnterioresA(EstadoTransaccion.SOLICITAR, limite));
-        vencidas.addAll(transaccionRepository.buscarReservadasAnterioresA(EstadoTransaccion.RESERVA, limite));
+        vencidas.addAll(transaccionRepository.buscarReservasVencidas(EstadoTransaccion.RESERVA, LocalDateTime.now()));
 
         for (Transaccion vencida : vencidas) {
             Transaccion snapshotAnterior = crearSnapshot(vencida);
+            vencida.setMotivo_cancelacion("Venció el plazo sin concretarse");
             asignacionCambioDeEstado(vencida, EstadoTransaccion.CANCELADO);
-            auditoriaTransaccionService.registrarCambio(snapshotAnterior, vencida);
+            auditoriaTransaccionService.registrarCambio(snapshotAnterior, vencida, "Cancelada automáticamente: venció el plazo");
         }
         transaccionRepository.saveAll(vencidas);
     }
@@ -531,7 +599,7 @@ public class TransaccionService {
         } else {
             Vehiculo vehiculoActualizado = actualizarDisponibilidadDelVehiculo(transaccion, nuevoEstado);
             if (nuevoEstado == EstadoTransaccion.RESERVA && transaccion.getEstadoTransaccion() != EstadoTransaccion.RESERVA)
-                transaccion.setFecha_reserva(LocalDateTime.now());
+                iniciarReserva(transaccion);
             // Las otras solicitudes solo se cancelan si ya no quedan unidades libres
             if (vehiculoActualizado.getEstado() == EstadoVehiculo.RESERVADO)
                 cancelarOtrasSolicitudes(transaccion);

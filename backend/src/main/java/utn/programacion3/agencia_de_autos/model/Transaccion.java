@@ -50,6 +50,13 @@ public class Transaccion {
 
     private String titular_apellido;
 
+    // Hasta cuándo vale la reserva (14 días; el vendedor puede extenderla). Las señas no vencen
+    private LocalDateTime fecha_vencimiento;
+
+    // Por qué se canceló la operación (por ejemplo al volver a poner el vehículo en venta)
+    @Column(length = 300)
+    private String motivo_cancelacion;
+
     @Builder.Default
     private BigDecimal comision_calculada = BigDecimal.ZERO;
 

@@ -66,6 +66,11 @@ public interface TransaccionRepository extends
                                                  @Param("limite") LocalDateTime limite);
 
     @Query("SELECT t FROM Transaccion t WHERE t.estadoTransaccion = :estado " +
+            "AND t.fecha_vencimiento IS NOT NULL AND t.fecha_vencimiento < :ahora")
+    List<Transaccion> buscarReservasVencidas(@Param("estado") EstadoTransaccion estado,
+                                             @Param("ahora") LocalDateTime ahora);
+
+    @Query("SELECT t FROM Transaccion t WHERE t.estadoTransaccion = :estado " +
             "AND t.fecha_reserva IS NOT NULL AND t.fecha_reserva < :limite")
     List<Transaccion> buscarReservadasAnterioresA(@Param("estado") EstadoTransaccion estado,
                                                   @Param("limite") LocalDateTime limite);

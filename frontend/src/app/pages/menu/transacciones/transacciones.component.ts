@@ -35,11 +35,17 @@ import { UsuarioService } from '../../../services/usuario.service';
 import {
   AccionMontoDialogComponent,
   AccionMontoDialogData,
+  ResultadoAccionMonto,
 } from '../../../components/accion-monto-dialog/accion-monto-dialog.component';
 import {
   RegistrarReservaDialogComponent,
   DatosReserva,
 } from '../../../components/registrar-reserva-dialog/registrar-reserva-dialog.component';
+import {
+  MotivoDialogComponent,
+  MotivoDialogData,
+  MotivoDialogResultado,
+} from '../../../components/motivo-dialog/motivo-dialog.component';
 import { EditarTransaccionDialogComponent } from '../../../components/editar-transaccion-dialog/editar-transaccion-dialog.component';
 import { AgendarVisitaDialogComponent } from '../../../components/agendar-visita-dialog/agendar-visita-dialog.component';
 
@@ -65,6 +71,7 @@ const MSG = {
   reserva: 'Reserva registrada.',
   cancelada: 'Transacción cancelada.',
   editada: 'Cambios guardados.',
+  extendida: 'Reserva extendida.',
 };
 
 @Component({
@@ -183,17 +190,45 @@ export class TransaccionesComponent {
   abrirAccion(tipo: 'senia' | 'venta', transaccion: Transaccion): void {
     this.error.set('');
     this.dialog
-      .open<AccionMontoDialogComponent, AccionMontoDialogData, PagoRequest[]>(AccionMontoDialogComponent, {
+      .open<AccionMontoDialogComponent, AccionMontoDialogData, ResultadoAccionMonto>(AccionMontoDialogComponent, {
         ...TAMANIO_DIALOGO_PAGOS,
         data: { tipo, transaccion },
       })
       .afterClosed()
-      .subscribe(pagos => {
-        if (!pagos?.length) return;
+      .subscribe(resultado => {
+        if (!resultado?.pagos.length) return;
         const solicitud = tipo === 'senia'
-          ? this.transaccionService.senar(transaccion.id, pagos)
-          : this.transaccionService.vender(transaccion.id, pagos);
+          ? this.transaccionService.senar(transaccion.id, resultado.pagos)
+          : this.transaccionService.vender(transaccion.id, {
+              patente: resultado.patente ?? '',
+              titularNombre: resultado.titularNombre ?? '',
+              titularApellido: resultado.titularApellido ?? '',
+              pagos: resultado.pagos,
+            });
         this.ejecutar(solicitud, tipo === 'senia' ? MSG.senia : MSG.venta);
+      });
+  }
+
+  // El vendedor extiende la reserva (de 1 a 14 días) y tiene que explicar el motivo
+  abrirExtender(transaccion: Transaccion): void {
+    this.error.set('');
+    this.dialog
+      .open<MotivoDialogComponent, MotivoDialogData, MotivoDialogResultado>(MotivoDialogComponent, {
+        ...TAMANIO_DIALOGO,
+        data: {
+          titulo: 'Extender reserva',
+          descripcion: `${transaccion.marca} ${transaccion.modelo} ${transaccion.vehiculo_anio} · ${transaccion.cliente_email}`,
+          etiquetaConfirmar: 'Extender',
+          pedirDias: true,
+        },
+      })
+      .afterClosed()
+      .subscribe(resultado => {
+        if (!resultado?.dias) return;
+        this.ejecutar(
+          this.transaccionService.extenderReserva(transaccion.id, { dias: resultado.dias, motivo: resultado.motivo }),
+          MSG.extendida,
+        );
       });
   }
 
@@ -334,6 +369,9 @@ export class TransaccionesComponent {
   }
 
   protected etiquetaDe(transaccion: Transaccion): string {
+    if (transaccion.estadoTransaccion === EstadoTransaccion.RESERVA && transaccion.fecha_vencimiento) {
+      return `${ETIQUETA_ESTADO[transaccion.estadoTransaccion]} · vence ${new Date(transaccion.fecha_vencimiento).toLocaleDateString('es-AR')}`;
+    }
     if (transaccion.estadoTransaccion !== EstadoTransaccion.SOLICITAR) return ETIQUETA_ESTADO[transaccion.estadoTransaccion];
     if (transaccion.fecha_visita) return `${ETIQUETA_SOLICITUD.visita} ${this.formatearFechaVisita(transaccion.fecha_visita)}`;
     return transaccion.vendedor_id ? ETIQUETA_SOLICITUD.asignada : ETIQUETA_SOLICITUD.sinAsignar;
@@ -367,7 +405,7 @@ export class TransaccionesComponent {
   }
 
   protected contactoCliente(transaccion: Transaccion): string {
-    const asunto = encodeURIComponent(`${ASUNTO_CONTACTO} ${transaccion.patente}`);
+    const asunto = encodeURIComponent(`${ASUNTO_CONTACTO} ${transaccion.marca} ${transaccion.modelo}`);
     return `mailto:${transaccion.cliente_email}?subject=${asunto}`;
   }
 

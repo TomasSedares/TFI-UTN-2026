@@ -17,7 +17,9 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import utn.programacion3.agencia_de_autos.dto.request.AsignarVisitaRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.EditarTransaccionRequestDTO;
+import utn.programacion3.agencia_de_autos.dto.request.ExtenderReservaRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.RegistrarPagosRequestDTO;
+import utn.programacion3.agencia_de_autos.dto.request.ReponerEnVentaRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.RegistrarVentaRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.SolicitudTransaccionRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.TransaccionFilterDTO;
@@ -192,6 +194,40 @@ public class TransaccionController {
     @PatchMapping("/{id}/cancelar")
     public ResponseEntity<TransaccionResponseDTO> cancelarTransaccionPorid(@PathVariable Long id) {
         return ResponseEntity.ok(transaccionService.cambiarEstado(id, EstadoTransaccion.CANCELADO));
+    }
+
+    @Operation(
+            summary = "Extender una reserva",
+            description = "Suma de 1 a 14 días al vencimiento de una reserva vigente. Requiere el motivo y se puede repetir las veces que haga falta."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Reserva extendida"),
+            @ApiResponse(responseCode = "400", description = "Datos inválidos o la transacción no es una reserva"),
+            @ApiResponse(responseCode = "404", description = "La transacción especificada no existe")
+    })
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'VENDEDOR')")
+    @PostMapping("/{id}/extender")
+    public ResponseEntity<TransaccionResponseDTO> extenderReserva(
+            @PathVariable Long id,
+            @Valid @RequestBody ExtenderReservaRequestDTO dto) {
+        return ResponseEntity.ok(transaccionService.extenderReserva(id, dto));
+    }
+
+    @Operation(
+            summary = "Volver a poner en venta un vehículo reservado o señado",
+            description = "Cancela la reserva o seña vigente con un motivo y libera la unidad. La seña abonada no se reintegra. Queda en el historial."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Vehículo vuelto a poner en venta"),
+            @ApiResponse(responseCode = "400", description = "Datos inválidos o la transacción no tiene reserva ni seña vigente"),
+            @ApiResponse(responseCode = "404", description = "La transacción especificada no existe")
+    })
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'VENDEDOR')")
+    @PostMapping("/{id}/reponer")
+    public ResponseEntity<TransaccionResponseDTO> reponerEnVenta(
+            @PathVariable Long id,
+            @Valid @RequestBody ReponerEnVentaRequestDTO dto) {
+        return ResponseEntity.ok(transaccionService.reponerEnVenta(id, dto));
     }
 
     @Operation(

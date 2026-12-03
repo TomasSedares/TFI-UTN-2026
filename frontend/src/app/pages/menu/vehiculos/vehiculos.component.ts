@@ -4,7 +4,7 @@ import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatTableModule } from '@angular/material/table';
-import { Observable, concat, of, switchMap, toArray } from 'rxjs';
+import { Observable, concat, forkJoin, of, switchMap, toArray } from 'rxjs';
 import {
   ConfirmarDialogComponent,
   ConfirmarDialogData,
@@ -22,8 +22,19 @@ import { AuthService } from '../../../services/auth.service';
 import { MarcaService } from '../../../services/marca.service';
 import { ModeloService } from '../../../services/modelo.service';
 import { VehiculoService } from '../../../services/vehiculo-service.service';
+import { TransaccionService } from '../../../services/transaccion.service';
+import { EstadoTransaccion, ETIQUETA_ESTADO, Transaccion } from '../../../models/Transacciones';
+import {
+  MotivoDialogComponent,
+  MotivoDialogData,
+  MotivoDialogResultado,
+} from '../../../components/motivo-dialog/motivo-dialog.component';
 
 const DURACION_MENSAJE_MS = 3500;
+
+const CANTIDAD_MAXIMA_EN_TRANSACCION = 100;
+
+type Seccion = 'stock' | 'transaccion';
 
 const TAMANIO_DIALOGO = { width: '480px', maxWidth: '92vw' };
 
@@ -31,6 +42,7 @@ const TAMANIO_DIALOGO_VEHICULO = { width: '720px', maxWidth: '92vw' };
 
 const MSG = {
   errorCarga: 'No se pudieron cargar los vehículos.',
+  errorCargaEnTransaccion: 'No se pudieron cargar los vehículos en transacción.',
   errorCargaImagenes: 'No se pudieron cargar las imágenes del vehículo.',
   errorCargaOpciones: 'No se pudieron cargar las marcas y modelos.',
   errorOperacion: 'No se pudo completar la operación. Revisá los datos e intentá nuevamente.',
@@ -54,10 +66,17 @@ export class VehiculosComponent {
   private readonly imagenService = inject(ImagenService);
   private readonly dialog = inject(MatDialog);
   private readonly auth = inject(AuthService);
+  private readonly transaccionService = inject(TransaccionService);
 
   protected readonly isAdmin = this.auth.isAdmin;
   protected readonly EstadoVehiculo = EstadoVehiculo;
   protected readonly columnas = ['vehiculo', 'anio', 'precioVenta', 'stock', 'estado', 'acciones'];
+
+  protected readonly columnasEnTransaccion = ['vehiculo', 'anio', 'cliente', 'estado', 'abonado', 'vence', 'acciones'];
+
+  // Sección 1: vehículos que hay (stock). Sección 2: vehículos con una reserva o seña en curso
+  readonly seccion = signal<Seccion>('stock');
+  readonly enTransaccion = signal<Transaccion[]>([]);
 
   readonly vehiculos = signal<Pagina<VehiculoGestion> | null>(null);
   readonly marcas = signal<Marca[]>([]);
@@ -71,6 +90,7 @@ export class VehiculosComponent {
 
   constructor() {
     this.cargar();
+    this.cargarEnTransaccion();
     this.marcaService.listar().subscribe({
       next: marcas => this.marcas.set(marcas),
       error: () => this.error.set(MSG.errorCargaOpciones),
@@ -93,6 +113,62 @@ export class VehiculosComponent {
         this.cargando.set(false);
       },
     });
+  }
+
+  cargarEnTransaccion(): void {
+    forkJoin([EstadoTransaccion.RESERVA, EstadoTransaccion.SENIADO].map(estadoTransaccion =>
+      this.transaccionService.listar(0, CANTIDAD_MAXIMA_EN_TRANSACCION, { estadoTransaccion }),
+    )).subscribe({
+      next: ([reservas, senias]) => this.enTransaccion.set([...reservas.content, ...senias.content]),
+      error: () => this.error.set(MSG.errorCargaEnTransaccion),
+    });
+  }
+
+  cambiarSeccion(seccion: Seccion): void {
+    this.seccion.set(seccion);
+    this.cargar();
+    this.cargarEnTransaccion();
+  }
+
+  // Cancela la reserva o seña con un motivo y libera la unidad (la seña no se reintegra); queda en el historial
+  abrirReponer(transaccion: Transaccion): void {
+    this.error.set('');
+    const esSenia = transaccion.estadoTransaccion === EstadoTransaccion.SENIADO;
+    this.dialog
+      .open<MotivoDialogComponent, MotivoDialogData, MotivoDialogResultado>(MotivoDialogComponent, {
+        ...TAMANIO_DIALOGO,
+        data: {
+          titulo: 'Volver a poner en venta',
+          descripcion: `${transaccion.marca} ${transaccion.modelo} ${transaccion.vehiculo_anio} · ${transaccion.cliente_email}. `
+            + `Se cancela la ${esSenia ? 'seña' : 'reserva'} y la unidad vuelve a estar disponible.`,
+          advertencia: esSenia && transaccion.total_pagado > 0
+            ? `La seña abonada ($ ${this.formatearPrecio(transaccion.total_pagado)}) no se reintegra.`
+            : undefined,
+          etiquetaConfirmar: 'Volver a poner en venta',
+          pedirDias: false,
+        },
+      })
+      .afterClosed()
+      .subscribe(resultado => {
+        if (!resultado) return;
+        this.transaccionService.reponerEnVenta(transaccion.id, { motivo: resultado.motivo }).subscribe({
+          next: () => {
+            this.mostrarMensaje(MSG.repuesto);
+            this.cargar();
+            this.cargarEnTransaccion();
+          },
+          error: (respuesta: HttpErrorResponse) => this.error.set(respuesta.error?.message ?? MSG.errorOperacion),
+        });
+      });
+  }
+
+  protected etiquetaOperacion(transaccion: Transaccion): string {
+    return ETIQUETA_ESTADO[transaccion.estadoTransaccion];
+  }
+
+  protected vencimiento(transaccion: Transaccion): string {
+    if (transaccion.estadoTransaccion === EstadoTransaccion.SENIADO) return 'Sin vencimiento';
+    return transaccion.fecha_vencimiento ? new Date(transaccion.fecha_vencimiento).toLocaleDateString('es-AR') : '—';
   }
 
   cambiarPagina(evento: PageEvent): void {

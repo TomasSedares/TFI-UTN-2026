@@ -3,7 +3,7 @@ import { inject, Injectable, Service } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Pagina } from '../models/Vehiculo';
 import { TRANSACCIONES_URL } from './api_config';
-import { ActualizarTransaccion, AsignarVisita, BalanceTransacciones, ComisionVendedor, CrearTransaccion, EditarTransaccion, FiltrosTransaccion, PagoRequest, SolicitarTransaccion, Transaccion } from '../models/Transacciones';
+import { ActualizarTransaccion, AsignarVisita, BalanceTransacciones, ComisionVendedor, CrearTransaccion, EditarTransaccion, ExtenderReservaRequest, FiltrosTransaccion, ReponerEnVentaRequest, PagoRequest, SolicitarTransaccion, Transaccion, VenderRequest } from '../models/Transacciones';
 
 
 @Service()
@@ -51,8 +51,16 @@ export class TransaccionService {
     return this.http.post<Transaccion>(`${TRANSACCIONES_URL}/${id}/seniar`, { pagos });
   }
 
-  vender(id: number, pagos: PagoRequest[]): Observable<Transaccion> {
-    return this.http.post<Transaccion>(`${TRANSACCIONES_URL}/${id}/vender`, { pagos });
+  extenderReserva(id: number, datos: ExtenderReservaRequest): Observable<Transaccion> {
+    return this.http.post<Transaccion>(`${TRANSACCIONES_URL}/${id}/extender`, datos);
+  }
+
+  reponerEnVenta(id: number, datos: ReponerEnVentaRequest): Observable<Transaccion> {
+    return this.http.post<Transaccion>(`${TRANSACCIONES_URL}/${id}/reponer`, datos);
+  }
+
+  vender(id: number, datosDeVenta: VenderRequest): Observable<Transaccion> {
+    return this.http.post<Transaccion>(`${TRANSACCIONES_URL}/${id}/vender`, datosDeVenta);
   }
 
   cancelar(id: number): Observable<Transaccion> {
