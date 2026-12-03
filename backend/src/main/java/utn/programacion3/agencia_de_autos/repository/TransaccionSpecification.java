@@ -26,6 +26,12 @@ public class TransaccionSpecification {
             if (filtros.getEstadoTransaccion() != null) {
                 predicates.add(cb.equal(root.get("estadoTransaccion"), filtros.getEstadoTransaccion()));
             }
+            if (filtros.getTipoModelo() != null) {
+                predicates.add(cb.equal(root.get("vehiculo").get("modelo").get("tipoModelo"), filtros.getTipoModelo()));
+            }
+            if (filtros.getTipoModelo() != null) {
+                predicates.add(cb.equal(root.get("vehiculo").get("modelo").get("tipoModelo"), filtros.getTipoModelo()));
+            }
             if (filtros.getFechaDesde() != null) {
                 predicates.add(cb.greaterThanOrEqualTo(root.get("created_at"), filtros.getFechaDesde().atStartOfDay()));
             }

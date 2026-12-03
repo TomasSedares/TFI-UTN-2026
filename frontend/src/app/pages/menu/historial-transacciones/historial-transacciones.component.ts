@@ -85,7 +85,7 @@ export class HistorialTransaccionesComponent {
   protected readonly metodosPago = Object.values(MetodoPago);
   protected readonly etiquetaEstado = ETIQUETA_ESTADO;
   protected readonly etiquetaMetodoPago = ETIQUETA_METODO_PAGO;
-  protected readonly columnas = ['fecha', 'vendedor', 'estado', 'precio', 'metodoPago', 'detalle'];
+  protected readonly columnas = ['fecha', 'vendedor', 'estado', 'precio', 'metodoPago'];
   protected readonly pageSize = 10;
 
   // Dos vistas: cambios de transacciones y altas/bajas de usuarios

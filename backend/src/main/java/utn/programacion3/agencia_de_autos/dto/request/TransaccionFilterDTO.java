@@ -7,6 +7,8 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
 import utn.programacion3.agencia_de_autos.model.enums.EstadoTransaccion;
+import utn.programacion3.agencia_de_autos.model.enums.TipoModelo;
+import utn.programacion3.agencia_de_autos.model.enums.TipoModelo;
 
 import java.time.LocalDate;
 
@@ -38,4 +40,12 @@ public class TransaccionFilterDTO {
     @Schema(description = "Estado de la transacción a filtrar", example = "RESERVA",
             allowableValues = {"SOLICITAR", "RESERVA", "SENIADO", "VENDIDO", "CANCELADO"})
     private EstadoTransaccion estadoTransaccion;
+
+    @Schema(description = "Tipo de vehículo (tipo del modelo) a filtrar", example = "SUV",
+            allowableValues = {"AUTO", "MOTO", "CAMIONETA", "SUV", "UTILITARIO"})
+    private TipoModelo tipoModelo;
+
+    @Schema(description = "Tipo de vehículo (tipo del modelo) a filtrar", example = "SUV",
+            allowableValues = {"AUTO", "MOTO", "CAMIONETA", "SUV", "UTILITARIO"})
+    private TipoModelo tipoModelo;
 }

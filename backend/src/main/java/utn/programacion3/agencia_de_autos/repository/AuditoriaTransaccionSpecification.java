@@ -1,10 +1,13 @@
 package utn.programacion3.agencia_de_autos.repository;
 
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
 import utn.programacion3.agencia_de_autos.dto.request.AuditoriaTransaccionCambiosFilterDTO;
 import utn.programacion3.agencia_de_autos.dto.request.AuditoriaTransaccionFilterDTO;
 import utn.programacion3.agencia_de_autos.model.AuditoriaTransaccion;
+import utn.programacion3.agencia_de_autos.model.Transaccion;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +24,19 @@ public class AuditoriaTransaccionSpecification {
             }
             if (filtros.getVendedorId() != null) {
                 predicates.add(cb.equal(root.get("vendedor_id"), filtros.getVendedorId()));
+            }
+            if (filtros.getTipoModelo() != null) {
+                // La auditoría guarda solo el id de la transacción: se buscan las transacciones de ese tipo de vehículo
+                Subquery<Long> idsTransaccionesDelTipo = query.subquery(Long.class);
+                Root<Transaccion> transaccionRaiz = idsTransaccionesDelTipo.from(Transaccion.class);
+                idsTransaccionesDelTipo.select(transaccionRaiz.get("id"))
+                        .where(cb.equal(transaccionRaiz.get("vehiculo").get("modelo").get("tipoModelo"), filtros.getTipoModelo()));
+                predicates.add(root.get("transaccion_id").in(idsTransaccionesDelTipo));
+            }
+            if (filtros.getTipoModelo() != null) {
+                // La auditoría guarda solo el id de la transacción: se buscan las transacciones de ese tipo de vehículo
+                Subquery<Long> transaccionesDelTipo = query.subquery(Long.class);
+                Root<Transaccion> transaccion = transaccionRaiz.from(Transaccion.class);
             }
             if (filtros.getFechaDesde() != null) {
                 predicates.add(cb.greaterThanOrEqualTo(root.get("created_at"), filtros.getFechaDesde()));

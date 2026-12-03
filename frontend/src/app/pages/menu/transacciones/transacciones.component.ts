@@ -35,7 +35,6 @@ import { UsuarioService } from '../../../services/usuario.service';
 import {
   AccionMontoDialogComponent,
   AccionMontoDialogData,
-  ResultadoAccionMonto,
 } from '../../../components/accion-monto-dialog/accion-monto-dialog.component';
 import {
   RegistrarReservaDialogComponent,
@@ -184,21 +183,16 @@ export class TransaccionesComponent {
   abrirAccion(tipo: 'senia' | 'venta', transaccion: Transaccion): void {
     this.error.set('');
     this.dialog
-      .open<AccionMontoDialogComponent, AccionMontoDialogData, ResultadoAccionMonto>(AccionMontoDialogComponent, {
+      .open<AccionMontoDialogComponent, AccionMontoDialogData, PagoRequest[]>(AccionMontoDialogComponent, {
         ...TAMANIO_DIALOGO_PAGOS,
         data: { tipo, transaccion },
       })
       .afterClosed()
-      .subscribe(resultado => {
-        if (!resultado?.pagos.length) return;
+      .subscribe(pagos => {
+        if (!pagos?.length) return;
         const solicitud = tipo === 'senia'
-          ? this.transaccionService.senar(transaccion.id, resultado.pagos)
-          : this.transaccionService.vender(transaccion.id, {
-              patente: resultado.patente ?? '',
-              titularNombre: resultado.titularNombre ?? '',
-              titularApellido: resultado.titularApellido ?? '',
-              pagos: resultado.pagos,
-            });
+          ? this.transaccionService.senar(transaccion.id, pagos)
+          : this.transaccionService.vender(transaccion.id, pagos);
         this.ejecutar(solicitud, tipo === 'senia' ? MSG.senia : MSG.venta);
       });
   }
@@ -373,7 +367,7 @@ export class TransaccionesComponent {
   }
 
   protected contactoCliente(transaccion: Transaccion): string {
-    const asunto = encodeURIComponent(`${ASUNTO_CONTACTO} ${transaccion.marca} ${transaccion.modelo}`);
+    const asunto = encodeURIComponent(`${ASUNTO_CONTACTO} ${transaccion.patente}`);
     return `mailto:${transaccion.cliente_email}?subject=${asunto}`;
   }
 
