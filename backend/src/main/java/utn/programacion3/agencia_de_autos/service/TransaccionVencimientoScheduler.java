@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-// Corre cada hora y cancela las visitas y reservas que no se concretaron en 7 días
+// Corre cada hora y cancela las reservas cuyo vencimiento ya pasó
 @Component
 @RequiredArgsConstructor
 public class TransaccionVencimientoScheduler {

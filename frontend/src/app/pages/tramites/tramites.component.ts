@@ -5,6 +5,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TransaccionService } from '../../services/transaccion.service';
+import { SolicitudService } from '../../services/solicitud.service';
+import { ETIQUETA_ESTADO_SOLICITUD, ETIQUETA_TIPO_SOLICITUD, type Solicitud } from '../../models/Solicitudes';
 import {
   ETIQUETA_ESTADO,
   ETIQUETA_METODO_PAGO,
@@ -20,6 +22,17 @@ import {
 })
 export class TramitesComponent {
   private readonly transaccionService = inject(TransaccionService);
+  private readonly solicitudService = inject(SolicitudService);
+
+  readonly solicitudes = signal<Solicitud[]>([]);
+
+  nombreDelTipo(solicitud: Solicitud): string {
+    return ETIQUETA_TIPO_SOLICITUD[solicitud.tipo];
+  }
+
+  nombreDelEstado(solicitud: Solicitud): string {
+    return ETIQUETA_ESTADO_SOLICITUD[solicitud.estado];
+  }
 
   readonly etiquetaEstado = ETIQUETA_ESTADO;
   readonly etiquetaMetodoPago = ETIQUETA_METODO_PAGO;
@@ -36,6 +49,7 @@ export class TramitesComponent {
   cargar(): void {
     this.cargando.set(true);
     this.error.set(null);
+    this.solicitudService.misSolicitudes().subscribe({ next: (solicitudes) => this.solicitudes.set(solicitudes) });
     this.transaccionService.misTramites().subscribe({
       next: (tramites) => {
         this.tramites.set(tramites);

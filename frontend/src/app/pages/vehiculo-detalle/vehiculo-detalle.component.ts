@@ -5,9 +5,10 @@ import { RouterLink } from '@angular/router';
 import { MatIcon } from '@angular/material/icon';
 import { CurrencyPipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
-import type { HttpErrorResponse } from '@angular/common/http';
 import { AuthService } from '../../services/auth.service';
-import { TransaccionService } from '../../services/transaccion.service';import type { ApiError } from '../../models/ApiError';
+import { MatDialog } from '@angular/material/dialog';
+import { SolicitarDialogComponent, SolicitarDialogData } from '../../components/solicitar-dialog/solicitar-dialog.component';
+import type { Solicitud } from '../../models/Solicitudes';
 
 @Component({
   imports: [RouterLink, MatIcon, CurrencyPipe, MatButtonModule],
@@ -17,7 +18,7 @@ import { TransaccionService } from '../../services/transaccion.service';import t
 })
 export class VehiculoDetalleComponent {
   private readonly vehiculoSrv = inject(VehiculoService);
-  private readonly transaccionSrv = inject(TransaccionService);
+  private readonly dialog = inject(MatDialog);
   private readonly auth = inject(AuthService);
 
   protected readonly EstadoVehiculo = EstadoVehiculo;
@@ -28,27 +29,23 @@ export class VehiculoDetalleComponent {
   vehiculo = signal<Vehiculo | null>(null);
   indice = signal(0);
 
-  enviandoSolicitud = signal(false);
   solicitudEnviada = signal(false);
-  errorSolicitud = signal<string | null>(null);
 
-  solicitarTurno() {
-    const v = this.vehiculo();
-    if (!v || this.enviandoSolicitud()) return;
+  // Formulario con los datos del cliente, la fecha de visita y el pago simulado de la reserva o seña
+  solicitarVehiculo() {
+    const vehiculoElegido = this.vehiculo();
+    if (!vehiculoElegido) return;
 
-    this.enviandoSolicitud.set(true);
-    this.errorSolicitud.set(null);
-
-    this.transaccionSrv.solicitar({ vehiculo_id: v.id }).subscribe({
-      next: () => {
-        this.enviandoSolicitud.set(false);
-        this.solicitudEnviada.set(true);
-      },
-      error: (err: HttpErrorResponse) => {
-        this.enviandoSolicitud.set(false);
-        this.errorSolicitud.set((err.error as ApiError)?.message ?? 'No se pudo enviar la solicitud.');
-      },
-    });
+    this.dialog
+      .open<SolicitarDialogComponent, SolicitarDialogData, Solicitud>(SolicitarDialogComponent, {
+        width: '520px',
+        maxWidth: '92vw',
+        data: { vehiculo: vehiculoElegido },
+      })
+      .afterClosed()
+      .subscribe((solicitud) => {
+        if (solicitud) this.solicitudEnviada.set(true);
+      });
   }
 
   imagenes = computed(() => {

@@ -3,7 +3,7 @@ import { inject, Injectable, Service } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Pagina } from '../models/Vehiculo';
 import { TRANSACCIONES_URL } from './api_config';
-import { ActualizarTransaccion, AsignarVisita, BalanceTransacciones, ComisionVendedor, CrearTransaccion, EditarTransaccion, ExtenderReservaRequest, FiltrosTransaccion, ReponerEnVentaRequest, PagoRequest, SolicitarTransaccion, Transaccion, VenderRequest } from '../models/Transacciones';
+import { ActualizarTransaccion, BalanceTransacciones, ComisionVendedor, CrearTransaccion, EditarTransaccion, ExtenderReservaRequest, FiltrosTransaccion, ReponerEnVentaRequest, PagoRequest, Transaccion, VenderRequest } from '../models/Transacciones';
 
 
 @Service()
@@ -31,16 +31,8 @@ export class TransaccionService {
     return this.http.post<Transaccion>(TRANSACCIONES_URL, transaccion);
   }
 
-  solicitar(solicitud: SolicitarTransaccion): Observable<Transaccion> {
-    return this.http.post<Transaccion>(`${TRANSACCIONES_URL}/solicitar`, solicitud);
-  }
-
   actualizar(id: number, transaccion: ActualizarTransaccion): Observable<Transaccion> {
     return this.http.put<Transaccion>(`${TRANSACCIONES_URL}/${id}`, transaccion);
-  }
-
-  asignar(id: number, datos: AsignarVisita): Observable<Transaccion> {
-    return this.http.patch<Transaccion>(`${TRANSACCIONES_URL}/${id}/asignar`, datos);
   }
 
   editar(id: number, datos: EditarTransaccion): Observable<Transaccion> {

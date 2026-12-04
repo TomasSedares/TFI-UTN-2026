@@ -33,7 +33,6 @@ import java.util.List;
         "createdAt",
         "updatedAt",
         "tieneTransaccionActiva",
-        "tieneSolicitudPendiente",
         "esPersonalAgencia"
 })
 public class VehiculoResponseDTO {
@@ -71,7 +70,6 @@ public class VehiculoResponseDTO {
 
  private boolean tieneTransaccionActiva;
 
- private boolean tieneSolicitudPendiente;
 
  private boolean esPersonalAgencia;
 }

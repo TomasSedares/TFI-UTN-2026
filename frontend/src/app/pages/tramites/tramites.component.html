@@ -4,6 +4,42 @@
     <p class="tramites__subtitle">Seguí el estado de las solicitudes que hiciste en la agencia.</p>
   </header>
 
+  @if (solicitudes().length > 0) {
+    <h2 class="tramites__subtitle">Mis solicitudes de visita</h2>
+    <ul class="tramites__list">
+      @for (solicitud of solicitudes(); track solicitud.id) {
+        <li class="tramites__item">
+          <div class="tramites__item-header">
+            <span class="tramites__item-title">{{ nombreDelTipo(solicitud) }}</span>
+            <span class="tramites__estado">{{ nombreDelEstado(solicitud) }}</span>
+          </div>
+          <dl class="tramites__datos">
+            <div>
+              <dt>Día y hora</dt>
+              <dd>{{ solicitud.fechaHora | date: 'dd/MM/yyyy HH:mm' }}</dd>
+            </div>
+            @if (solicitud.vehiculoDescripcion) {
+            <div>
+              <dt>Vehículo</dt>
+              <dd>{{ solicitud.vehiculoDescripcion }}</dd>
+            </div>
+            }
+            <div>
+              <dt>Vendedor</dt>
+              <dd>{{ solicitud.vendedorNombre ?? 'Esperando respuesta' }}</dd>
+            </div>
+            @if (solicitud.vendedorEmail) {
+            <div>
+              <dt>Email vendedor</dt>
+              <dd>{{ solicitud.vendedorEmail }}</dd>
+            </div>
+            }
+          </dl>
+        </li>
+      }
+    </ul>
+  }
+
   @if (cargando()) {
     <div class="tramites__loading">
       <mat-spinner diameter="40"></mat-spinner>
@@ -38,10 +74,6 @@
               <dd>
                 {{ tramite.marca }} {{ tramite.modelo }}
               </dd>
-            </div>
-            <div>
-              <dt>Visita</dt>
-              <dd>{{ tramite.fecha_visita ? (tramite.fecha_visita | date: 'dd/MM/yyyy HH:mm') : 'A coordinar' }}</dd>
             </div>
             <div>
               <dt>Método de pago</dt>

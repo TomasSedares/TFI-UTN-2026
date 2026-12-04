@@ -17,10 +17,20 @@
 
     <section class="catalogo-main">
         <div class="catalogo-header" [style.opacity]="opacidadEncabezado()" [style.max-height.px]="opacidadEncabezado() * 110">
-            <p class="catalogo">Catalogo</p>
-            <h1>Vehiculos disponibles</h1>
-            <p class="encontrados">{{vehiculos()?.totalElements}} vehiculos encontrados</p>
+            <div class="catalogo-header-texto">
+                <p class="catalogo">Catalogo</p>
+                <h1>Vehiculos disponibles</h1>
+                <p class="encontrados">{{vehiculos()?.totalElements}} vehiculos encontrados</p>
+            </div>
+            @if (puedeSolicitarVisita()) {
+            <button matButton="filled" class="button-dark solicitar-visita" type="button" (click)="solicitarVisita()">
+                Solicitar visita en agencia
+            </button>
+            }
         </div>
+        @if (mensajeSolicitud()) {
+        <div class="notice success">{{ mensajeSolicitud() }}</div>
+        }
 
         @if (vehiculos() === null) {
         <p>Cargando vehículos...</p>

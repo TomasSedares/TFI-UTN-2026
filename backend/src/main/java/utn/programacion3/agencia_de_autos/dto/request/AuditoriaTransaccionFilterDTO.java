@@ -8,7 +8,6 @@ import org.springframework.data.domain.Pageable;
 import utn.programacion3.agencia_de_autos.model.enums.EstadoTransaccion;
 import utn.programacion3.agencia_de_autos.model.enums.MetodoPago;
 import utn.programacion3.agencia_de_autos.model.enums.TipoModelo;
-import utn.programacion3.agencia_de_autos.model.enums.TipoModelo;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -23,10 +22,6 @@ public class AuditoriaTransaccionFilterDTO {
     @Schema(description = "Identificador único de la transacción original", example = "1024", minimum = "1")
     @Positive(message = "El ID de transacción debe ser positivo")
     private Long transaccionId;
-
-    @Schema(description = "Tipo de vehículo (tipo del modelo) de la transacción", example = "SUV",
-            allowableValues = {"AUTO", "MOTO", "CAMIONETA", "SUV", "UTILITARIO"})
-    private TipoModelo tipoModelo;
 
     @Schema(description = "Tipo de vehículo (tipo del modelo) de la transacción", example = "SUV",
             allowableValues = {"AUTO", "MOTO", "CAMIONETA", "SUV", "UTILITARIO"})

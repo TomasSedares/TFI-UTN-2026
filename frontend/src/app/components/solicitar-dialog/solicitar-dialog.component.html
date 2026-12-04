@@ -1,0 +1,87 @@
+<h2 mat-dialog-title>{{ vehiculo ? 'Solicitar vehículo' : 'Solicitar visita en agencia' }}</h2>
+
+<form class="dialog-form" (ngSubmit)="confirmar()">
+
+  <mat-dialog-content>
+
+    @if (vehiculo) {
+    <p class="dialog-description">{{ vehiculo.modeloNombre }} {{ vehiculo.anio }} · {{ vehiculo.precioVenta | currency }}</p>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>Nombre</mat-label>
+      <input matInput name="nombre" [ngModel]="nombre()" (ngModelChange)="nombre.set($event)" required>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Apellido</mat-label>
+      <input matInput name="apellido" [ngModel]="apellido()" (ngModelChange)="apellido.set($event)" required>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Mail o teléfono de contacto</mat-label>
+      <input matInput name="contacto" [ngModel]="contacto()" (ngModelChange)="contacto.set($event)" required>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Día de la visita</mat-label>
+      <input matInput [matDatepicker]="pickerVisita" name="dia" [ngModel]="dia()" (ngModelChange)="dia.set($event)"
+        [min]="hoy" [max]="maximo" required>
+      <mat-datepicker-toggle matIconSuffix [for]="pickerVisita" />
+      <mat-datepicker #pickerVisita />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Hora (de {{ horaDeApertura }} a {{ horaDeCierre }})</mat-label>
+      <input matInput type="time" name="hora" [ngModel]="hora()" (ngModelChange)="hora.set($event)"
+        [min]="horaDeApertura" [max]="horaDeCierre" required>
+    </mat-form-field>
+
+    @if (vehiculo) {
+    <h3 class="seccion-pago">Pago para apartar el vehículo</h3>
+
+    <mat-radio-group class="opciones-pago" name="tipoPago" [ngModel]="tipoPago()" (ngModelChange)="tipoPago.set($event)">
+      <mat-radio-button value="RESERVA">
+        Reserva · {{ montoReserva | currency }} <small>(vale {{ diasVigenciaReserva }} días; el vehículo queda reservado para vos)</small>
+      </mat-radio-button>
+      <mat-radio-button value="SENIA">
+        Seña (10% del valor) · {{ montoSenia() | currency }} <small>(sin vencimiento; el vehículo sale del catálogo)</small>
+      </mat-radio-button>
+    </mat-radio-group>
+
+    <p class="pago-simulado">Pago simulado: no se cobra dinero real ni se guardan los datos de la tarjeta.</p>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Titular de la tarjeta</mat-label>
+      <input matInput name="titularTarjeta" autocomplete="off" [ngModel]="titularTarjeta()" (ngModelChange)="titularTarjeta.set($event)">
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Número de tarjeta</mat-label>
+      <input matInput name="numeroTarjeta" inputmode="numeric" autocomplete="off" maxlength="23"
+        [ngModel]="numeroTarjeta()" (ngModelChange)="numeroTarjeta.set($event)">
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Vencimiento (MM/AA)</mat-label>
+      <input matInput name="vencimientoTarjeta" placeholder="08/29" maxlength="5" autocomplete="off"
+        [ngModel]="vencimientoTarjeta()" (ngModelChange)="vencimientoTarjeta.set($event)">
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Código de seguridad</mat-label>
+      <input matInput name="codigoTarjeta" inputmode="numeric" maxlength="4" autocomplete="off"
+        [ngModel]="codigoTarjeta()" (ngModelChange)="codigoTarjeta.set($event)">
+    </mat-form-field>
+    }
+
+    @if (error()) { <p class="form-error">{{ error() }}</p> }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button type="button" matButton="outlined" class="button-outline" (click)="cerrar()">Volver</button>
+    <button matButton="filled" class="button-dark" type="submit" [disabled]="enviando()">
+      {{ enviando() ? 'Enviando...' : (vehiculo ? 'Pagar ' + (montoAPagar() | currency) + ' y solicitar' : 'Solicitar visita') }}
+    </button>
+  </mat-dialog-actions>
+</form>

@@ -8,6 +8,11 @@ import { FiltrosComponent } from '../../components/filtros/filtros.component';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { AuthService } from '../../services/auth.service';
+import { ROL } from '../../models/Usuario';
+import { Solicitud } from '../../models/Solicitudes';
+import { SolicitarDialogComponent } from '../../components/solicitar-dialog/solicitar-dialog.component';
 
 @Component({
   imports: [VehiculoCardComponent, MatIconModule, MatButtonModule, FiltrosComponent, MatPaginatorModule],
@@ -18,6 +23,27 @@ import { MatButtonModule } from '@angular/material/button';
 export class CatalogoComponent {
   private readonly vehiculosSrv = inject(VehiculoService);
   private readonly router = inject(Router);
+  private readonly dialog = inject(MatDialog);
+  private readonly auth = inject(AuthService);
+
+  // Solo los clientes con sesión iniciada pueden pedir una visita
+  protected readonly puedeSolicitarVisita = computed(() => this.auth.isLoggedIn() && this.auth.rol() === ROL.USUARIO);
+  protected readonly mensajeSolicitud = signal('');
+
+  protected solicitarVisita(): void {
+    this.dialog
+      .open<SolicitarDialogComponent, object, Solicitud>(SolicitarDialogComponent, {
+        width: '480px',
+        maxWidth: '92vw',
+        data: {},
+      })
+      .afterClosed()
+      .subscribe((solicitud) => {
+        if (!solicitud) return;
+        this.mensajeSolicitud.set('Su solicitud para visitar la agencia ha sido exitosa. Le enviamos un mail de confirmación; espere respuesta de nuestros vendedores.');
+        setTimeout(() => this.mensajeSolicitud.set(''), 6000);
+      });
+  }
 
   readonly vehiculos = signal<Pagina<Vehiculo> | null>(null);
   readonly vehiculosList = computed(() => this.vehiculos()?.content);

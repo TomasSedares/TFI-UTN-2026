@@ -5,14 +5,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import utn.programacion3.agencia_de_autos.dto.request.AsignarVisitaRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.EditarTransaccionRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.PagoRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.ExtenderReservaRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.RegistrarPagosRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.ReponerEnVentaRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.RegistrarVentaRequestDTO;
-import utn.programacion3.agencia_de_autos.dto.request.SolicitudTransaccionRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.request.TransaccionFilterDTO;
 import utn.programacion3.agencia_de_autos.dto.request.TransaccionRequestDTO;
 import utn.programacion3.agencia_de_autos.dto.response.PagoResponseDTO;
@@ -24,7 +22,6 @@ import utn.programacion3.agencia_de_autos.exception.NegocioException;
 import utn.programacion3.agencia_de_autos.exception.ResourceNotFoundException;
 import utn.programacion3.agencia_de_autos.exception.TransaccionNoModificableException;
 import utn.programacion3.agencia_de_autos.exception.VehiculoNoDisponibleException;
-import utn.programacion3.agencia_de_autos.mapper.SolicitudTransaccionMapper;
 import utn.programacion3.agencia_de_autos.mapper.TransaccionMapper;
 import utn.programacion3.agencia_de_autos.model.BalanceProyeccion;
 import utn.programacion3.agencia_de_autos.model.PagoTransaccion;
@@ -33,6 +30,7 @@ import utn.programacion3.agencia_de_autos.model.Usuario;
 import utn.programacion3.agencia_de_autos.model.Vehiculo;
 import utn.programacion3.agencia_de_autos.model.enums.EstadoTransaccion;
 import utn.programacion3.agencia_de_autos.model.enums.EstadoVehiculo;
+import utn.programacion3.agencia_de_autos.model.enums.MetodoPago;
 import utn.programacion3.agencia_de_autos.model.enums.Rol;
 import utn.programacion3.agencia_de_autos.model.enums.TipoPago;
 import utn.programacion3.agencia_de_autos.repository.PagoTransaccionRepository;
@@ -53,23 +51,19 @@ public class TransaccionService {
 
     private final TransaccionRepository transaccionRepository;
     private final TransaccionMapper transaccionMapper;
-    private final SolicitudTransaccionMapper solicitudTransaccionMapper;
     private final UsuarioService usuarioService;
     private final VehiculoServiceImpl vehiculoService;
     private final AuditoriaTransaccionService auditoriaTransaccionService;
     private final PagoTransaccionRepository pagoTransaccionRepository;
     private final EmailService emailService;
 
-    // Reglas de negocio de visitas y reservas
-    public static final int MAXIMO_VISITAS_POR_SEMANA = 3;
-    public static final int DIAS_PARA_CONCRETAR = 7;
-
+    // Reglas de negocio de las reservas
     // Una reserva vale 14 días y se puede extender de a 1 a 14 días, todas las veces que haga falta
     public static final int DIAS_VIGENCIA_RESERVA = 14;
-    public static final int DIAS_MAXIMOS_HASTA_LA_VISITA = 14;
 
-    // Separación mínima entre dos visitas del mismo vendedor (vendedores distintos pueden coincidir)
-    public static final int HORAS_MINIMAS_ENTRE_VISITAS = 2;
+    // Lo que paga el cliente al pedir un vehículo: reserva de monto fijo o seña del 10% del valor
+    public static final BigDecimal MONTO_RESERVA = new BigDecimal("50000");
+    public static final BigDecimal PORCENTAJE_SENIA = new BigDecimal("0.10");
 
     public static final BigDecimal comision_vendedores = new BigDecimal("0.05");   // 5%
 
@@ -125,119 +119,10 @@ public class TransaccionService {
         iniciarReserva(transaccion);
 
         Transaccion transaccionGuardada = transaccionRepository.save(transaccion);
-        Vehiculo vehiculoActualizado = actualizarDisponibilidadDelVehiculo(transaccionGuardada, EstadoTransaccion.RESERVA);
+        actualizarDisponibilidadDelVehiculo(transaccionGuardada, EstadoTransaccion.RESERVA);
         auditoriaTransaccionService.registrarCreacion(transaccionGuardada);
-        // Las solicitudes pendientes solo se cancelan si la reserva dejó al vehículo sin unidades libres
-        if (vehiculoActualizado.getEstado() == EstadoVehiculo.RESERVADO)
-            cancelarOtrasSolicitudes(transaccionGuardada);
 
         return aRespuesta(transaccionGuardada);
-    }
-
-    @Transactional
-    public TransaccionResponseDTO solicitar(SolicitudTransaccionRequestDTO dto, String emailCliente) {
-
-        Usuario cliente = usuarioService.buscarEntityPorEmail(emailCliente);
-        Vehiculo vehiculo = vehiculoService.obtenerVehiculoEntityPorId(dto.getVehiculo_id());
-
-        if (vehiculo.getEstado() != EstadoVehiculo.DISPONIBLE)
-            throw new VehiculoNoDisponibleException("El vehiculo requerido no está disponible");
-
-        if (transaccionRepository.existsByClienteEmailAndEstadoTransaccion(emailCliente, EstadoTransaccion.SOLICITAR))
-            throw new NegocioException("Ya tenés una visita pendiente");
-
-        Transaccion solicitud = solicitudTransaccionMapper.toEntity(dto);
-        solicitud.setCliente(cliente);
-        solicitud.setVehiculo(vehiculo);
-
-        Transaccion solicitudGuardada = transaccionRepository.save(solicitud);
-        auditoriaTransaccionService.registrarCreacion(solicitudGuardada);
-
-        return aRespuesta(solicitudGuardada);
-    }
-
-    @Transactional
-    public TransaccionResponseDTO asignar(Long id, AsignarVisitaRequestDTO dto, String emailVendedor) {
-
-        Transaccion transaccion = buscarEntityPorId(id);
-        Transaccion snapshotAnterior = crearSnapshot(transaccion);
-        Usuario vendedor = usuarioService.buscarEntityPorEmail(emailVendedor);
-
-        if (transaccion.getEstadoTransaccion() != EstadoTransaccion.SOLICITAR)
-            throw new TransaccionNoModificableException("Solo se pueden asignar transacciones en estado SOLICITAR");
-
-        if (transaccion.getVendedor() != null && !transaccion.getVendedor().getId().equals(vendedor.getId()))
-            throw new NegocioException("La solicitud ya está asignada a otro vendedor");
-
-        if (dto.getFechaVisita() != null
-                && dto.getFechaVisita().isAfter(LocalDateTime.now().plusDays(DIAS_MAXIMOS_HASTA_LA_VISITA)))
-            throw new NegocioException("La visita no puede agendarse con más de "
-                    + DIAS_MAXIMOS_HASTA_LA_VISITA + " días de anticipación");
-
-        if (dto.getFechaVisita() != null)
-            validarSinChoqueDeHorario(vendedor.getId(), transaccion.getId(), dto.getFechaVisita());
-
-        // Si ya tenía fecha de visita, el aviso al cliente es una reprogramación
-        boolean esReprogramacion = transaccion.getFecha_visita() != null;
-
-        // Solo la primera asignación cuenta para el límite semanal; reprogramar no suma
-        if (transaccion.getVendedor() == null) {
-            LocalDateTime inicioDeSemana = LocalDate.now()
-                    .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-                    .atStartOfDay();
-            long asignacionesDeLaSemana = transaccionRepository
-                    .contarAsignacionesDesde(vendedor.getId(), inicioDeSemana);
-            if (asignacionesDeLaSemana >= MAXIMO_VISITAS_POR_SEMANA)
-                throw new NegocioException("Ya tenés " + MAXIMO_VISITAS_POR_SEMANA
-                        + " solicitudes asignadas esta semana. Probá de nuevo la semana próxima");
-            transaccion.setFecha_asignacion(LocalDateTime.now());
-        }
-
-        transaccion.setVendedor(vendedor);
-        if (dto.getFechaVisita() != null)
-            transaccion.setFecha_visita(dto.getFechaVisita());
-
-        auditoriaTransaccionService.registrarCambio(snapshotAnterior, transaccion);
-
-        Transaccion transaccionGuardada = transaccionRepository.save(transaccion);
-        avisarVisitaAlCliente(transaccionGuardada, esReprogramacion);
-        return aRespuesta(transaccionGuardada);
-    }
-
-    // Un vendedor no puede tener dos visitas pendientes con menos de 2 horas de diferencia (sí varias en el mismo día)
-    private void validarSinChoqueDeHorario(Long vendedorId, Long transaccionId, LocalDateTime fechaVisita) {
-        List<Transaccion> visitasCercanas = transaccionRepository.buscarVisitasEntre(
-                vendedorId,
-                EstadoTransaccion.SOLICITAR,
-                transaccionId,
-                fechaVisita.minusHours(HORAS_MINIMAS_ENTRE_VISITAS),
-                fechaVisita.plusHours(HORAS_MINIMAS_ENTRE_VISITAS));
-
-        if (!visitasCercanas.isEmpty()) {
-            LocalDateTime visitaEnConflicto = visitasCercanas.get(0).getFecha_visita();
-            throw new NegocioException("El vendedor ya tiene una visita el "
-                    + visitaEnConflicto.format(DateTimeFormatter.ofPattern("dd/MM 'a las' HH:mm"))
-                    + ". Entre dos visitas tiene que haber al menos " + HORAS_MINIMAS_ENTRE_VISITAS + " horas de diferencia.");
-        }
-    }
-
-    // Arma los datos como texto simple (el envío corre en otro hilo) y manda el correo al cliente
-    private void avisarVisitaAlCliente(Transaccion transaccion, boolean esReprogramacion) {
-        if (transaccion.getFecha_visita() == null || transaccion.getCliente() == null) return;
-
-        Vehiculo vehiculo = transaccion.getVehiculo();
-        String descripcionVehiculo = vehiculo.getModelo().getMarca().getNombre() + " "
-                + vehiculo.getModelo().getNombre() + " " + vehiculo.getAnio();
-        Usuario cliente = transaccion.getCliente();
-        Usuario vendedor = transaccion.getVendedor();
-
-        emailService.enviarConfirmacionDeVisita(
-                cliente.getEmail(),
-                cliente.getNombre(),
-                vendedor.getNombre() + " " + vendedor.getApellido(),
-                descripcionVehiculo,
-                transaccion.getFecha_visita(),
-                esReprogramacion);
     }
 
     @Transactional
@@ -268,13 +153,6 @@ public class TransaccionService {
         if (nuevoEstado != snapshotAnterior.getEstadoTransaccion()) {
             if (snapshotAnterior.getEstadoTransaccion() == EstadoTransaccion.CANCELADO)
                 throw new TransaccionNoModificableException("No se puede cambiar el estado de una Transaccion en CANCELADO");
-            if (nuevoEstado == EstadoTransaccion.SOLICITAR)
-                throw new TransaccionNoModificableException("No se puede volver una Transaccion al estado SOLICITAR");
-
-            if (snapshotAnterior.getEstadoTransaccion() == EstadoTransaccion.SOLICITAR
-                    && nuevoEstado != EstadoTransaccion.CANCELADO
-                    && vehiculo.getEstado() != EstadoVehiculo.DISPONIBLE)
-                throw new VehiculoNoDisponibleException("El vehiculo requerido ya no está disponible");
 
             asignacionCambioDeEstado(transaccion, nuevoEstado);
         }
@@ -303,17 +181,7 @@ public class TransaccionService {
         if (!esAdministrador && !esVendedorDeLaTransaccion)
             throw new NegocioException("Solo el vendedor asignado o un administrador pueden editar esta transacción");
 
-        if (estadoActual == EstadoTransaccion.SOLICITAR) {
-            if (dto.getFechaVisita() != null) {
-                if (transaccion.getVendedor() == null)
-                    throw new NegocioException("Para agendar la visita primero tiene que estar asignada a un vendedor");
-                if (dto.getFechaVisita().isAfter(LocalDateTime.now().plusDays(DIAS_MAXIMOS_HASTA_LA_VISITA)))
-                    throw new NegocioException("La visita no puede agendarse con más de "
-                            + DIAS_MAXIMOS_HASTA_LA_VISITA + " días de anticipación");
-                validarSinChoqueDeHorario(transaccion.getVendedor().getId(), transaccion.getId(), dto.getFechaVisita());
-                transaccion.setFecha_visita(dto.getFechaVisita());
-            }
-        } else if (dto.getMetodoPago() != null) {
+        if (dto.getMetodoPago() != null) {
             transaccion.setMetodoPago(dto.getMetodoPago());
         }
 
@@ -431,6 +299,58 @@ public class TransaccionService {
                         + " · Titular " + transaccion.getTitular_nombre() + " " + transaccion.getTitular_apellido());
 
         return aRespuesta(transaccionRepository.save(transaccion));
+    }
+
+    // Monto que se cobra al cliente cuando pide un vehículo
+    public BigDecimal montoParaSolicitud(Vehiculo vehiculo, TipoPago tipoPago) {
+        if (tipoPago == TipoPago.RESERVA) return MONTO_RESERVA;
+        if (tipoPago == TipoPago.SENIA)
+            return vehiculo.getPrecioVenta().multiply(PORCENTAJE_SENIA).setScale(2, java.math.RoundingMode.HALF_UP);
+        throw new NegocioException("El pago solo puede ser una reserva o una seña");
+    }
+
+    // Crea la reserva o seña que nace cuando un cliente pide un vehículo y paga desde la página.
+    // Aparta una unidad del stock (el vehículo se muestra reservado si no quedan libres).
+    @Transactional
+    public Transaccion crearOperacionDeCliente(Usuario cliente, Vehiculo vehiculo, TipoPago tipoPago, String observaciones) {
+
+        if (vehiculo.getEstado() != EstadoVehiculo.DISPONIBLE)
+            throw new VehiculoNoDisponibleException("El vehiculo requerido no está disponible");
+
+        BigDecimal monto = montoParaSolicitud(vehiculo, tipoPago);
+        boolean esSenia = tipoPago == TipoPago.SENIA;
+
+        Transaccion operacion = Transaccion.builder()
+                .cliente(cliente)
+                .vehiculo(vehiculo)
+                .precio_final(vehiculo.getPrecioVenta())
+                .observaciones(observaciones)
+                .metodoPago(MetodoPago.TRANSFERENCIA)
+                .estadoTransaccion(esSenia ? EstadoTransaccion.SENIADO : EstadoTransaccion.RESERVA)
+                .build();
+        // La reserva vence a los 14 días; la seña no vence
+        if (!esSenia) iniciarReserva(operacion);
+
+        Transaccion operacionGuardada = transaccionRepository.save(operacion);
+        pagoTransaccionRepository.save(PagoTransaccion.builder()
+                .transaccion(operacionGuardada)
+                .metodoPago(MetodoPago.TRANSFERENCIA)
+                .monto(monto)
+                .tipo(tipoPago)
+                .build());
+        actualizarDisponibilidadDelVehiculo(operacionGuardada, operacionGuardada.getEstadoTransaccion());
+        auditoriaTransaccionService.registrarCreacion(operacionGuardada);
+        return operacionGuardada;
+    }
+
+    // Deja registrado qué vendedor aceptó la solicitud que originó la operación
+    @Transactional
+    public void asignarVendedor(Transaccion transaccion, Usuario vendedor) {
+        Transaccion snapshotAnterior = crearSnapshot(transaccion);
+        transaccion.setVendedor(vendedor);
+        transaccionRepository.save(transaccion);
+        auditoriaTransaccionService.registrarCambio(snapshotAnterior, transaccion,
+                "Solicitud aceptada por " + vendedor.getNombre() + " " + vendedor.getApellido());
     }
 
     private void iniciarReserva(Transaccion transaccion) {
@@ -561,15 +481,12 @@ public class TransaccionService {
         pagoTransaccionRepository.saveAll(pagosNuevos);
     }
 
-    // Cancela las visitas asignadas (DIAS_PARA_CONCRETAR días) y las reservas cuyo vencimiento ya pasó.
+    // Cancela las reservas cuyo vencimiento ya pasó.
     // Las transacciones señadas no vencen porque ya hay dinero de por medio.
     @Transactional
     public void cancelarVencidas() {
-        LocalDateTime limite = LocalDateTime.now().minusDays(DIAS_PARA_CONCRETAR);
-
-        List<Transaccion> vencidas = new java.util.ArrayList<>();
-        vencidas.addAll(transaccionRepository.buscarAsignadasAnterioresA(EstadoTransaccion.SOLICITAR, limite));
-        vencidas.addAll(transaccionRepository.buscarReservasVencidas(EstadoTransaccion.RESERVA, LocalDateTime.now()));
+        List<Transaccion> vencidas = new java.util.ArrayList<>(
+                transaccionRepository.buscarReservasVencidas(EstadoTransaccion.RESERVA, LocalDateTime.now()));
 
         for (Transaccion vencida : vencidas) {
             Transaccion snapshotAnterior = crearSnapshot(vencida);
@@ -593,32 +510,15 @@ public class TransaccionService {
             transaccion.setComision_calculada(calcularComision(transaccion.getPrecio_final()));
 
         } else if (nuevoEstado == EstadoTransaccion.CANCELADO) {
-            if (transaccion.getEstadoTransaccion() != EstadoTransaccion.SOLICITAR)
-                actualizarDisponibilidadDelVehiculo(transaccion, nuevoEstado);
+            actualizarDisponibilidadDelVehiculo(transaccion, nuevoEstado);
 
         } else {
-            Vehiculo vehiculoActualizado = actualizarDisponibilidadDelVehiculo(transaccion, nuevoEstado);
+            actualizarDisponibilidadDelVehiculo(transaccion, nuevoEstado);
             if (nuevoEstado == EstadoTransaccion.RESERVA && transaccion.getEstadoTransaccion() != EstadoTransaccion.RESERVA)
                 iniciarReserva(transaccion);
-            // Las otras solicitudes solo se cancelan si ya no quedan unidades libres
-            if (vehiculoActualizado.getEstado() == EstadoVehiculo.RESERVADO)
-                cancelarOtrasSolicitudes(transaccion);
         }
 
         transaccion.setEstadoTransaccion(nuevoEstado);
-    }
-
-    private void cancelarOtrasSolicitudes(Transaccion reservada) {
-        List<Transaccion> solicitudes = transaccionRepository.findByVehiculoIdAndEstadoTransaccionAndIdNot(
-                reservada.getVehiculo().getId(), EstadoTransaccion.SOLICITAR, reservada.getId());
-
-        for (Transaccion solicitud : solicitudes) {
-            Transaccion snapshotAnterior = crearSnapshot(solicitud);
-            solicitud.setEstadoTransaccion(EstadoTransaccion.CANCELADO);
-            auditoriaTransaccionService.registrarCambio(snapshotAnterior, solicitud);
-        }
-
-        transaccionRepository.saveAll(solicitudes);
     }
 
     @Transactional(readOnly = true)

@@ -63,7 +63,5 @@ public class TransaccionResponseDTO {
 
     private String vendedor_email;
 
-    private LocalDateTime fecha_visita;
-
     private LocalDate fecha_venta;
 }

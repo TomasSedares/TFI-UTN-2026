@@ -1,5 +1,5 @@
 package utn.programacion3.agencia_de_autos.model.enums;
 
 public enum TipoPago {
-    SENIA, VENTA
+    RESERVA, SENIA, VENTA
 }

@@ -91,18 +91,6 @@
             @if (puedeEditar(t)) {
             <button matButton="outlined" class="button-outline" type="button" (click)="abrirEditar(t)">Editar</button>
             }
-            @if (administradorPuedeCancelarSolicitud(t)) {
-            <button matButton="filled" class="button-danger" type="button" (click)="cancelar(t)">Dar de baja</button>
-            }
-            @if (estaLibre(t)) {
-            <button matButton="outlined" class="button-outline" type="button" (click)="asignarme(t)">Asignarme</button>
-            <button matButton="filled" class="button-danger" type="button" (click)="cancelar(t)">Cancelar</button>
-            }
-            @if (esMia(t)) {
-            <button matButton="outlined" class="button-outline" type="button" (click)="abrirAgendarVisita(t)">{{ t.fecha_visita ? 'Reprogramar' : 'Agendar visita' }}</button>
-            <button matButton="filled" class="button-dark" type="button" (click)="abrirRegistrarReserva(t)">Registrar reserva</button>
-            <button matButton="filled" class="button-danger" type="button" (click)="cancelar(t)">Cancelar</button>
-            }
             @if (t.estadoTransaccion === EstadoTransaccion.RESERVA) {
             <button matButton="outlined" class="button-outline" type="button" (click)="abrirAccion('senia', t)">Señar</button>
             <button matButton="outlined" class="button-outline" type="button" (click)="abrirExtender(t)">Extender reserva</button>

@@ -36,44 +36,12 @@ public interface TransaccionRepository extends
             EstadoTransaccion estadoTransaccion
     );
 
-    boolean existsByClienteEmailAndEstadoTransaccion(String clienteEmail, EstadoTransaccion estadoTransaccion);
-
     List<Transaccion> findByClienteEmailOrderByIdDesc(String clienteEmail);
-
-    List<Transaccion> findByVehiculoIdAndEstadoTransaccionAndIdNot(
-            Long vehiculoId,
-            EstadoTransaccion estadoTransaccion,
-            Long id
-    );
-
-    // Visitas pendientes del vendedor que caen estrictamente entre "desde" y "hasta" (sin contar la propia transacción)
-    @Query("SELECT t FROM Transaccion t WHERE t.vendedor.id = :vendedorId AND t.estadoTransaccion = :estado " +
-            "AND t.id <> :transaccionId AND t.fecha_visita > :desde AND t.fecha_visita < :hasta " +
-            "ORDER BY t.fecha_visita")
-    List<Transaccion> buscarVisitasEntre(
-            @Param("vendedorId") Long vendedorId,
-            @Param("estado") EstadoTransaccion estado,
-            @Param("transaccionId") Long transaccionId,
-            @Param("desde") LocalDateTime desde,
-            @Param("hasta") LocalDateTime hasta);
-
-    @Query("SELECT COUNT(t) FROM Transaccion t WHERE t.vendedor.id = :vendedorId AND t.fecha_asignacion >= :desde")
-    long contarAsignacionesDesde(@Param("vendedorId") Long vendedorId, @Param("desde") LocalDateTime desde);
-
-    @Query("SELECT t FROM Transaccion t WHERE t.estadoTransaccion = :estado " +
-            "AND t.fecha_asignacion IS NOT NULL AND t.fecha_asignacion < :limite")
-    List<Transaccion> buscarAsignadasAnterioresA(@Param("estado") EstadoTransaccion estado,
-                                                 @Param("limite") LocalDateTime limite);
 
     @Query("SELECT t FROM Transaccion t WHERE t.estadoTransaccion = :estado " +
             "AND t.fecha_vencimiento IS NOT NULL AND t.fecha_vencimiento < :ahora")
     List<Transaccion> buscarReservasVencidas(@Param("estado") EstadoTransaccion estado,
                                              @Param("ahora") LocalDateTime ahora);
-
-    @Query("SELECT t FROM Transaccion t WHERE t.estadoTransaccion = :estado " +
-            "AND t.fecha_reserva IS NOT NULL AND t.fecha_reserva < :limite")
-    List<Transaccion> buscarReservadasAnterioresA(@Param("estado") EstadoTransaccion estado,
-                                                  @Param("limite") LocalDateTime limite);
 
     @Query("SELECT t FROM Transaccion t WHERE t.vendedor.id = :vendedorId " +
             "AND t.estadoTransaccion = :estado " +

@@ -29,6 +29,11 @@ export const routes: Routes = [
           import('./transacciones/transacciones.component').then((m) => m.TransaccionesComponent),
       },
       {
+        path: 'solicitudes',
+        loadComponent: () =>
+          import('./solicitudes/solicitudes.component').then((m) => m.SolicitudesComponent),
+      },
+      {
         path: 'usuarios',
         canActivate: [roleGuard],
         data: {roles: [ROL.ADMINISTRADOR]},

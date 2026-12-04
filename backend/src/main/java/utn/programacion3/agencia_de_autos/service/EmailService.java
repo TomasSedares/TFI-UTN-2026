@@ -16,61 +16,83 @@ import java.util.Locale;
 @Service
 public class EmailService {
 
-    private static final DateTimeFormatter FORMATO_FECHA_VISITA =
-            DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'de' yyyy 'a las' HH:mm", Locale.forLanguageTag("es-AR"));
+    private static final Locale IDIOMA_ARGENTINA = Locale.forLanguageTag("es-AR");
+    private static final DateTimeFormatter FORMATO_DIA =
+            DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'de' yyyy", IDIOMA_ARGENTINA);
+    private static final DateTimeFormatter FORMATO_HORA = DateTimeFormatter.ofPattern("HH:mm");
 
     private final ObjectProvider<JavaMailSender> proveedorDeEnvioDeCorreo;
     private final String direccionRemitente;
-    private final String nombreSucursal;
 
     public EmailService(
             ObjectProvider<JavaMailSender> proveedorDeEnvioDeCorreo,
-            @Value("${spring.mail.username:}") String direccionRemitente,
-            @Value("${agencia.sucursal:nuestra sucursal}") String nombreSucursal) {
+            @Value("${spring.mail.username:}") String direccionRemitente) {
         this.proveedorDeEnvioDeCorreo = proveedorDeEnvioDeCorreo;
         this.direccionRemitente = direccionRemitente;
-        this.nombreSucursal = nombreSucursal;
     }
 
-    // Se ejecuta en otro hilo (@Async): si el correo falla, la visita igual queda asignada
+    // Se manda apenas el cliente envía su solicitud de visita
     @Async
-    public void enviarConfirmacionDeVisita(
+    public void enviarSolicitudRecibida(String emailCliente, String nombreCliente) {
+        enviar(emailCliente,
+                "Recibimos tu solicitud de visita",
+                "Hola " + nombreCliente + ",\n\n"
+                        + "Su solicitud para visitar la agencia ha sido exitosa, "
+                        + "espera respuesta de nuestros vendedores.");
+    }
+
+    // Se manda cuando el cliente pide un vehículo y paga la reserva o la seña
+    @Async
+    public void enviarSolicitudDeVehiculoRecibida(
+            String emailCliente,
+            String nombreCliente,
+            String descripcionVehiculo,
+            String descripcionPago) {
+        enviar(emailCliente,
+                "Recibimos tu solicitud de vehículo",
+                "Hola " + nombreCliente + ",\n\n"
+                        + "Su solicitud para visitar la agencia ha sido exitosa, "
+                        + "espera respuesta de nuestros vendedores.\n\n"
+                        + "Vehículo: " + descripcionVehiculo + "\n"
+                        + "Pago registrado: " + descripcionPago);
+    }
+
+    // Se manda cuando un vendedor acepta la solicitud
+    @Async
+    public void enviarSolicitudAceptada(
             String emailCliente,
             String nombreCliente,
             String nombreVendedor,
-            String descripcionVehiculo,
-            LocalDateTime fechaVisita,
-            boolean esReprogramacion) {
+            String emailVendedor,
+            LocalDateTime fechaHora) {
+        enviar(emailCliente,
+                "Tu solicitud fue aceptada",
+                "Hola " + nombreCliente + ",\n\n"
+                        + "Su solicitud ha sido aceptada por " + nombreVendedor
+                        + " para el día " + fechaHora.format(FORMATO_DIA)
+                        + " a las " + fechaHora.format(FORMATO_HORA) + ". "
+                        + "Ante cualquier consulta comuníquese al mail del vendedor: " + emailVendedor);
+    }
 
+    // Si el correo falla (o no está configurado) el sistema sigue funcionando, solo queda registrado en el log
+    private void enviar(String destinatario, String asunto, String cuerpo) {
         JavaMailSender envioDeCorreo = proveedorDeEnvioDeCorreo.getIfAvailable();
 
-        // Sin credenciales configuradas el sistema funciona igual, solo que no manda correos
         if (envioDeCorreo == null || direccionRemitente.isBlank()) {
-            log.warn("No se envió el correo a {}: falta configurar MAIL_USERNAME y MAIL_PASSWORD", emailCliente);
+            log.warn("No se envió el correo a {}: falta configurar MAIL_USERNAME y MAIL_PASSWORD", destinatario);
             return;
         }
-
-        String asunto = esReprogramacion ? "Tu visita fue reprogramada" : "Tu visita fue programada";
-        String cuerpo = "Hola " + nombreCliente + ".\n\n"
-                + (esReprogramacion
-                    ? "Tu visita fue reprogramada.\n"
-                    : "Gracias por enviar tu solicitud. Tu visita fue programada.\n")
-                + "\nVehículo: " + descripcionVehiculo
-                + "\nFecha: " + fechaVisita.format(FORMATO_FECHA_VISITA)
-                + "\nVendedor: " + nombreVendedor
-                + "\nSucursal: " + nombreSucursal
-                + "\n\nTe esperamos.";
 
         try {
             SimpleMailMessage mensaje = new SimpleMailMessage();
             mensaje.setFrom(direccionRemitente);
-            mensaje.setTo(emailCliente);
+            mensaje.setTo(destinatario);
             mensaje.setSubject(asunto);
             mensaje.setText(cuerpo);
             envioDeCorreo.send(mensaje);
-            log.info("Correo de visita enviado a {}", emailCliente);
+            log.info("Correo enviado a {}", destinatario);
         } catch (Exception excepcion) {
-            log.error("No se pudo enviar el correo de visita a {}: {}", emailCliente, excepcion.getMessage());
+            log.error("No se pudo enviar el correo a {}: {}", destinatario, excepcion.getMessage());
         }
     }
 }

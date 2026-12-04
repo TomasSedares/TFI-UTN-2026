@@ -15,16 +15,13 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MAT_DATE_LOCALE, provideNativeDateAdapter } from '@angular/material/core';
 import {
-  AsignarVisita,
   CrearTransaccion,
   ETIQUETA_ESTADO,
   ETIQUETA_METODO_PAGO,
-  ETIQUETA_SOLICITUD,
   EstadoTransaccion,
   FiltrosTransaccion,
   MetodoPago,
   PagoRequest,
-  SIN_OBSERVACIONES,
   Transaccion,
   EditarTransaccion,
 } from '../../../models/Transacciones';
@@ -38,16 +35,11 @@ import {
   ResultadoAccionMonto,
 } from '../../../components/accion-monto-dialog/accion-monto-dialog.component';
 import {
-  RegistrarReservaDialogComponent,
-  DatosReserva,
-} from '../../../components/registrar-reserva-dialog/registrar-reserva-dialog.component';
-import {
   MotivoDialogComponent,
   MotivoDialogData,
   MotivoDialogResultado,
 } from '../../../components/motivo-dialog/motivo-dialog.component';
 import { EditarTransaccionDialogComponent } from '../../../components/editar-transaccion-dialog/editar-transaccion-dialog.component';
-import { AgendarVisitaDialogComponent } from '../../../components/agendar-visita-dialog/agendar-visita-dialog.component';
 
 type Modal = 'crear' | 'cancelar';
 
@@ -66,9 +58,6 @@ const MSG = {
   creada: 'Transacción creada.',
   senia: 'Seña registrada.',
   venta: 'Venta registrada.',
-  asignada: 'Solicitud asignada a tu nombre.',
-  visitaAgendada: 'Visita agendada.',
-  reserva: 'Reserva registrada.',
   cancelada: 'Transacción cancelada.',
   editada: 'Cambios guardados.',
   extendida: 'Reserva extendida.',
@@ -232,24 +221,6 @@ export class TransaccionesComponent {
       });
   }
 
-  asignarme(transaccion: Transaccion): void {
-    this.ejecutar(this.transaccionService.asignar(transaccion.id, { fechaVisita: null }), MSG.asignada);
-  }
-
-  abrirAgendarVisita(transaccion: Transaccion): void {
-    this.error.set('');
-    this.dialog
-      .open<AgendarVisitaDialogComponent, Transaccion, AsignarVisita>(AgendarVisitaDialogComponent, {
-        ...TAMANIO_DIALOGO,
-        data: transaccion,
-      })
-      .afterClosed()
-      .subscribe(datos => {
-        if (!datos) return;
-        this.ejecutar(this.transaccionService.asignar(transaccion.id, datos), MSG.visitaAgendada);
-      });
-  }
-
   abrirEditar(transaccion: Transaccion): void {
     this.error.set('');
     this.dialog
@@ -261,38 +232,6 @@ export class TransaccionesComponent {
       .subscribe(datos => {
         if (!datos) return;
         this.ejecutar(this.transaccionService.editar(transaccion.id, datos), MSG.editada);
-      });
-  }
-
-  abrirRegistrarReserva(transaccion: Transaccion): void {
-    const vendedorId = this.vendedorId();
-    if (!vendedorId) return;
-
-    this.error.set('');
-    this.dialog
-      .open<RegistrarReservaDialogComponent, Transaccion, DatosReserva>(RegistrarReservaDialogComponent, {
-        ...TAMANIO_DIALOGO,
-        data: transaccion,
-      })
-      .afterClosed()
-      .subscribe(datos => {
-        if (!datos) return;
-        const { senarAhora, ...datosReserva } = datos;
-        this.transaccionService.actualizar(transaccion.id, {
-          ...datosReserva,
-          observaciones: transaccion.observaciones || SIN_OBSERVACIONES,
-          vehiculo_id: transaccion.vehiculo_id,
-          cliente_id: transaccion.cliente_id,
-          vendedor_id: vendedorId,
-        }).subscribe({
-          next: transaccionReservada => {
-            this.mostrarMensaje(MSG.reserva);
-            this.cargar();
-            // Si eligió "Reservar y señar", se abre enseguida el registro de pagos de la seña
-            if (senarAhora) this.abrirAccion('senia', transaccionReservada);
-          },
-          error: (respuesta: HttpErrorResponse) => this.error.set(respuesta.error?.message ?? MSG.errorOperacion),
-        });
       });
   }
 
@@ -372,45 +311,19 @@ export class TransaccionesComponent {
     if (transaccion.estadoTransaccion === EstadoTransaccion.RESERVA && transaccion.fecha_vencimiento) {
       return `${ETIQUETA_ESTADO[transaccion.estadoTransaccion]} · vence ${new Date(transaccion.fecha_vencimiento).toLocaleDateString('es-AR')}`;
     }
-    if (transaccion.estadoTransaccion !== EstadoTransaccion.SOLICITAR) return ETIQUETA_ESTADO[transaccion.estadoTransaccion];
-    if (transaccion.fecha_visita) return `${ETIQUETA_SOLICITUD.visita} ${this.formatearFechaVisita(transaccion.fecha_visita)}`;
-    return transaccion.vendedor_id ? ETIQUETA_SOLICITUD.asignada : ETIQUETA_SOLICITUD.sinAsignar;
+    return ETIQUETA_ESTADO[transaccion.estadoTransaccion];
   }
 
-  protected estaLibre(transaccion: Transaccion): boolean {
-    return transaccion.estadoTransaccion === EstadoTransaccion.SOLICITAR
-      && transaccion.vendedor_id === null
-      && this.vendedorId() !== null;
-  }
-
-  protected esMia(transaccion: Transaccion): boolean {
-    return transaccion.estadoTransaccion === EstadoTransaccion.SOLICITAR
-      && transaccion.vendedor_id !== null
-      && transaccion.vendedor_id === this.vendedorId();
-  }
-
-  // Visita con vendedor asignado o reserva/seña: la puede editar el administrador o el vendedor a cargo
+  // Reservas y señas: las puede editar el administrador o el vendedor a cargo
   protected puedeEditar(transaccion: Transaccion): boolean {
     const esReservaOSenia = transaccion.estadoTransaccion === EstadoTransaccion.RESERVA
       || transaccion.estadoTransaccion === EstadoTransaccion.SENIADO;
-    const esVisitaAsignada = transaccion.estadoTransaccion === EstadoTransaccion.SOLICITAR
-      && transaccion.vendedor_id !== null;
-    if (!esReservaOSenia && !esVisitaAsignada) return false;
+    if (!esReservaOSenia) return false;
     return this.esAdministrador() || transaccion.vendedor_id === this.vendedorId();
-  }
-
-  // El administrador puede dar de baja cualquier solicitud o visita pendiente
-  protected administradorPuedeCancelarSolicitud(transaccion: Transaccion): boolean {
-    return this.esAdministrador() && transaccion.estadoTransaccion === EstadoTransaccion.SOLICITAR;
   }
 
   protected contactoCliente(transaccion: Transaccion): string {
     const asunto = encodeURIComponent(`${ASUNTO_CONTACTO} ${transaccion.marca} ${transaccion.modelo}`);
     return `mailto:${transaccion.cliente_email}?subject=${asunto}`;
-  }
-
-  private formatearFechaVisita(fecha: string): string {
-    return new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-      .format(new Date(fecha));
   }
 }

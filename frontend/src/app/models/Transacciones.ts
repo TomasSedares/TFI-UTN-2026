@@ -2,7 +2,6 @@
 import { TipoModelo } from './Opciones';
 
 export enum EstadoTransaccion {
-    SOLICITAR = 'SOLICITAR',
     RESERVA = 'RESERVA',
     SENIADO = 'SENIADO',
     VENDIDO = 'VENDIDO',
@@ -15,7 +14,6 @@ export enum MetodoPago {
 }
 
 export const ETIQUETA_ESTADO: Record<EstadoTransaccion, string> = {
-  [EstadoTransaccion.SOLICITAR]: 'Solicitada',
   [EstadoTransaccion.RESERVA]: 'Reserva',
   [EstadoTransaccion.SENIADO]: 'Señada',
   [EstadoTransaccion.VENDIDO]: 'Vendida',
@@ -25,12 +23,6 @@ export const ETIQUETA_ESTADO: Record<EstadoTransaccion, string> = {
 export const ETIQUETA_METODO_PAGO: Record<MetodoPago, string> = {
   [MetodoPago.EFECTIVO]: 'Efectivo',
   [MetodoPago.TRANSFERENCIA]: 'Transferencia',
-};
-
-export const ETIQUETA_SOLICITUD = {
-  sinAsignar: 'Sin asignar',
-  asignada: 'Asignada',
-  visita: 'Visita',
 };
 
 export const SIN_OBSERVACIONES = 'Sin observaciones';
@@ -59,11 +51,10 @@ export interface Transaccion {
     vendedor_nombre: string;
     vendedor_apellido: string;
     vendedor_email: string | null;
-    fecha_visita: string | null;
     fecha_venta: string | null;
 }
 
-export type TipoPago = 'SENIA' | 'VENTA';
+export type TipoPago = 'RESERVA' | 'SENIA' | 'VENTA';
 
 export interface Pago {
     id: number;
@@ -109,18 +100,7 @@ export interface CrearTransaccion {
     vendedor_id: number;
 }
 
-export interface SolicitarTransaccion {
-    observaciones?: string;
-    metodoPago?: MetodoPago;
-    vehiculo_id: number;
-}
-
-export interface AsignarVisita {
-    fechaVisita: string | null;
-}
-
 export interface EditarTransaccion {
-    fechaVisita?: string;
     observaciones: string;
     metodoPago?: MetodoPago;
 }

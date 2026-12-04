@@ -33,11 +33,6 @@ public class AuditoriaTransaccionSpecification {
                         .where(cb.equal(transaccionRaiz.get("vehiculo").get("modelo").get("tipoModelo"), filtros.getTipoModelo()));
                 predicates.add(root.get("transaccion_id").in(idsTransaccionesDelTipo));
             }
-            if (filtros.getTipoModelo() != null) {
-                // La auditoría guarda solo el id de la transacción: se buscan las transacciones de ese tipo de vehículo
-                Subquery<Long> transaccionesDelTipo = query.subquery(Long.class);
-                Root<Transaccion> transaccion = transaccionRaiz.from(Transaccion.class);
-            }
             if (filtros.getFechaDesde() != null) {
                 predicates.add(cb.greaterThanOrEqualTo(root.get("created_at"), filtros.getFechaDesde()));
             }
