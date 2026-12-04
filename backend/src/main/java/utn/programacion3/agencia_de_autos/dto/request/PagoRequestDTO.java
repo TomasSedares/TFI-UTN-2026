@@ -14,7 +14,7 @@ import java.math.BigDecimal;
 public class PagoRequestDTO {
 
     @Schema(description = "Método con el que se paga esta parte", example = "EFECTIVO",
-            allowableValues = {"EFECTIVO", "TRANSFERENCIA"})
+            allowableValues = {"EFECTIVO", "TRANSFERENCIA", "TARJETA_CREDITO", "TARJETA_DEBITO"})
     @NotNull(message = "El método de pago no puede estar vacío")
     private MetodoPago metodoPago;
 

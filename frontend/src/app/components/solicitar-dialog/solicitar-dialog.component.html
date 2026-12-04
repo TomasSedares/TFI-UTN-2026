@@ -49,8 +49,16 @@
       </mat-radio-button>
     </mat-radio-group>
 
+    <mat-form-field appearance="outline">
+      <mat-label>Forma de pago</mat-label>
+      <mat-select name="metodoPago" [ngModel]="metodoPago()" (ngModelChange)="metodoPago.set($event)">
+        @for (metodo of metodosPago; track metodo) { <mat-option [value]="metodo">{{ etiquetaMetodoPago[metodo] }}</mat-option> }
+      </mat-select>
+    </mat-form-field>
+
     <p class="pago-simulado">Pago simulado: no se cobra dinero real ni se guardan los datos de la tarjeta.</p>
 
+    @if (pagaConTarjeta()) {
     <mat-form-field appearance="outline">
       <mat-label>Titular de la tarjeta</mat-label>
       <input matInput name="titularTarjeta" autocomplete="off" [ngModel]="titularTarjeta()" (ngModelChange)="titularTarjeta.set($event)">
@@ -73,6 +81,9 @@
       <input matInput name="codigoTarjeta" inputmode="numeric" maxlength="4" autocomplete="off"
         [ngModel]="codigoTarjeta()" (ngModelChange)="codigoTarjeta.set($event)">
     </mat-form-field>
+    } @else {
+    <p class="pago-simulado">Al confirmar, la transferencia queda registrada como realizada.</p>
+    }
     }
 
     @if (error()) { <p class="form-error">{{ error() }}</p> }

@@ -8,6 +8,7 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { MatRadioModule } from '@angular/material/radio';
 import type { ApiError } from '../../models/ApiError';
 import {
@@ -17,9 +18,11 @@ import {
   HORA_DE_CIERRE,
   MONTO_RESERVA,
   PORCENTAJE_SENIA,
+  METODOS_PAGO_ONLINE,
   Solicitud,
   TipoPagoSolicitud,
 } from '../../models/Solicitudes';
+import { ETIQUETA_METODO_PAGO, MetodoPago } from '../../models/Transacciones';
 import type { Vehiculo } from '../../models/Vehiculo';
 import { SolicitudService } from '../../services/solicitud.service';
 import { UsuarioService } from '../../services/usuario.service';
@@ -53,6 +56,7 @@ const MSG = {
     MatInputModule,
     MatDatepickerModule,
     MatRadioModule,
+    MatSelectModule,
     MatButton,
   ],
   providers: [{ provide: MAT_DATE_LOCALE, useValue: 'es-AR' }, provideNativeDateAdapter()],
@@ -79,6 +83,10 @@ export class SolicitarDialogComponent {
   protected readonly hora = signal('');
 
   protected readonly tipoPago = signal<TipoPagoSolicitud>('RESERVA');
+  protected readonly metodosPago = METODOS_PAGO_ONLINE;
+  protected readonly etiquetaMetodoPago = ETIQUETA_METODO_PAGO;
+  protected readonly metodoPago = signal<MetodoPago>(MetodoPago.TRANSFERENCIA);
+  protected readonly pagaConTarjeta = computed(() => this.metodoPago() !== MetodoPago.TRANSFERENCIA);
   protected readonly titularTarjeta = signal('');
   protected readonly numeroTarjeta = signal('');
   protected readonly vencimientoTarjeta = signal('');
@@ -120,7 +128,7 @@ export class SolicitarDialogComponent {
     this.enviando.set(true);
 
     const peticion = this.vehiculo
-      ? this.solicitudService.solicitarVehiculo({ ...datosBasicos, vehiculoId: this.vehiculo.id, tipoPago: this.tipoPago() })
+      ? this.solicitudService.solicitarVehiculo({ ...datosBasicos, vehiculoId: this.vehiculo.id, tipoPago: this.tipoPago(), metodoPago: this.metodoPago() })
       : this.solicitudService.solicitarVisita(datosBasicos);
 
     peticion.subscribe({
@@ -152,7 +160,7 @@ export class SolicitarDialogComponent {
     if (fechaElegida <= new Date()) return MSG.fechaPasada;
     if (fechaElegida > this.maximo) return MSG.fechaLejana;
 
-    return this.vehiculo ? this.validarTarjeta() : '';
+    return this.vehiculo && this.pagaConTarjeta() ? this.validarTarjeta() : '';
   }
 
   // El pago es simulado: no se envía ningún dato de la tarjeta al servidor

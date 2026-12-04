@@ -45,7 +45,7 @@
           <td mat-cell *matCellDef="let solicitud">
             @if (solicitud.vehiculoDescripcion) {
               {{ solicitud.vehiculoDescripcion }}<br>
-              {{ nombreDelPago(solicitud) }} · {{ solicitud.monto | currency:'ARS':'symbol-narrow':'1.0-0' }}
+              {{ nombreDelPago(solicitud) }} · {{ solicitud.monto | currency:'ARS':'symbol-narrow':'1.0-0' }} · {{ nombreDelMetodo(solicitud) }}
             } @else { — }
           </td>
         </ng-container>

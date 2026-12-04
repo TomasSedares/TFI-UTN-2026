@@ -13,6 +13,7 @@ import utn.programacion3.agencia_de_autos.model.Transaccion;
 import utn.programacion3.agencia_de_autos.model.Usuario;
 import utn.programacion3.agencia_de_autos.model.Vehiculo;
 import utn.programacion3.agencia_de_autos.model.enums.EstadoSolicitud;
+import utn.programacion3.agencia_de_autos.model.enums.MetodoPago;
 import utn.programacion3.agencia_de_autos.model.enums.TipoPago;
 import utn.programacion3.agencia_de_autos.model.enums.TipoSolicitud;
 import utn.programacion3.agencia_de_autos.repository.SolicitudRepository;
@@ -76,6 +77,9 @@ public class SolicitudService {
         if (dto.getTipoPago() != TipoPago.RESERVA && dto.getTipoPago() != TipoPago.SENIA)
             throw new NegocioException("Solo se puede pagar una reserva o una seña");
 
+        if (dto.getMetodoPago() == MetodoPago.EFECTIVO)
+            throw new NegocioException("Desde la página solo se puede pagar con transferencia o tarjeta");
+
         Usuario cliente = usuarioService.buscarEntityPorEmail(emailCliente);
         Vehiculo vehiculo = vehiculoService.obtenerVehiculoEntityPorId(dto.getVehiculoId());
         validarFechaHora(dto.getFechaHora());
@@ -86,7 +90,7 @@ public class SolicitudService {
 
         // Crea la reserva/seña (y registra el pago simulado); falla si el vehículo ya no está disponible
         Transaccion operacion = transaccionService.crearOperacionDeCliente(
-                cliente, vehiculo, dto.getTipoPago(), "Solicitud de vehículo hecha desde la página");
+                cliente, vehiculo, dto.getTipoPago(), dto.getMetodoPago(), "Solicitud de vehículo hecha desde la página");
 
         Solicitud solicitud = solicitudRepository.save(Solicitud.builder()
                 .tipo(TipoSolicitud.VEHICULO)
@@ -98,6 +102,7 @@ public class SolicitudService {
                 .vehiculo(vehiculo)
                 .transaccion(operacion)
                 .tipoPago(dto.getTipoPago())
+                .metodoPago(dto.getMetodoPago())
                 .monto(transaccionService.montoParaSolicitud(vehiculo, dto.getTipoPago()))
                 .build());
 
@@ -105,7 +110,8 @@ public class SolicitudService {
                 cliente.getEmail(),
                 solicitud.getNombre(),
                 describirVehiculo(vehiculo),
-                (dto.getTipoPago() == TipoPago.SENIA ? "Seña" : "Reserva") + " de $" + solicitud.getMonto().toPlainString());
+                (dto.getTipoPago() == TipoPago.SENIA ? "Seña" : "Reserva") + " de $" + solicitud.getMonto().toPlainString()
+                        + " (" + describirMetodoPago(dto.getMetodoPago()) + ")");
         return aRespuesta(solicitud);
     }
 
@@ -208,6 +214,15 @@ public class SolicitudService {
         }
     }
 
+    private String describirMetodoPago(MetodoPago metodoPago) {
+        return switch (metodoPago) {
+            case TRANSFERENCIA -> "transferencia";
+            case TARJETA_CREDITO -> "tarjeta de crédito";
+            case TARJETA_DEBITO -> "tarjeta de débito";
+            case EFECTIVO -> "efectivo";
+        };
+    }
+
     private String describirVehiculo(Vehiculo vehiculo) {
         return vehiculo.getModelo().getMarca().getNombre() + " "
                 + vehiculo.getModelo().getNombre() + " " + vehiculo.getAnio();
@@ -231,6 +246,7 @@ public class SolicitudService {
                 .vehiculoDescripcion(vehiculo != null ? describirVehiculo(vehiculo) : null)
                 .transaccionId(solicitud.getTransaccion() != null ? solicitud.getTransaccion().getId() : null)
                 .tipoPago(solicitud.getTipoPago())
+                .metodoPago(solicitud.getMetodoPago())
                 .monto(solicitud.getMonto())
                 .vendedorNombre(vendedor != null ? vendedor.getNombre() + " " + vendedor.getApellido() : null)
                 .vendedorEmail(vendedor != null ? vendedor.getEmail() : null)

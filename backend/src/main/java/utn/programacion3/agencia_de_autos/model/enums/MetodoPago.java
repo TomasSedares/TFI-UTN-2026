@@ -1,5 +1,5 @@
 package utn.programacion3.agencia_de_autos.model.enums;
 
 public enum MetodoPago {
-    EFECTIVO, TRANSFERENCIA;
+    EFECTIVO, TRANSFERENCIA, TARJETA_CREDITO, TARJETA_DEBITO;
 }

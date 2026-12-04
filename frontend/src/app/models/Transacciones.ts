@@ -11,6 +11,8 @@ export enum EstadoTransaccion {
 export enum MetodoPago {
     EFECTIVO = 'EFECTIVO',
     TRANSFERENCIA = 'TRANSFERENCIA',
+    TARJETA_CREDITO = 'TARJETA_CREDITO',
+    TARJETA_DEBITO = 'TARJETA_DEBITO',
 }
 
 export const ETIQUETA_ESTADO: Record<EstadoTransaccion, string> = {
@@ -23,6 +25,8 @@ export const ETIQUETA_ESTADO: Record<EstadoTransaccion, string> = {
 export const ETIQUETA_METODO_PAGO: Record<MetodoPago, string> = {
   [MetodoPago.EFECTIVO]: 'Efectivo',
   [MetodoPago.TRANSFERENCIA]: 'Transferencia',
+  [MetodoPago.TARJETA_CREDITO]: 'Tarjeta de crédito',
+  [MetodoPago.TARJETA_DEBITO]: 'Tarjeta de débito',
 };
 
 export const SIN_OBSERVACIONES = 'Sin observaciones';

@@ -78,7 +78,7 @@ INSERT INTO usuario (activo, alta, apellido, email, nombre, password, rol_usuari
 -- ----------------------------------------------------------------
 -- 7. TRANSACCIONES  (estado final de cada operación; una por vehículo)
 --    estado_transaccion: RESERVA | SENIADO | VENDIDO | CANCELADO
---    metodo_pago: EFECTIVO | TRANSFERENCIA
+--    metodo_pago: EFECTIVO | TRANSFERENCIA | TARJETA_CREDITO | TARJETA_DEBITO
 --    comision_calculada = 2% del precio_final, solo en las VENDIDO.
 --    Los estados de los vehículos (sección 4) son consistentes con estas filas:
 --      VENDIDO -> VENDIDO | RESERVA/SENIADO -> RESERVADO | CANCELADO -> DISPONIBLE

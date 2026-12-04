@@ -312,7 +312,8 @@ public class TransaccionService {
     // Crea la reserva o seña que nace cuando un cliente pide un vehículo y paga desde la página.
     // Aparta una unidad del stock (el vehículo se muestra reservado si no quedan libres).
     @Transactional
-    public Transaccion crearOperacionDeCliente(Usuario cliente, Vehiculo vehiculo, TipoPago tipoPago, String observaciones) {
+    public Transaccion crearOperacionDeCliente(Usuario cliente, Vehiculo vehiculo, TipoPago tipoPago,
+                                               MetodoPago metodoPago, String observaciones) {
 
         if (vehiculo.getEstado() != EstadoVehiculo.DISPONIBLE)
             throw new VehiculoNoDisponibleException("El vehiculo requerido no está disponible");
@@ -325,7 +326,7 @@ public class TransaccionService {
                 .vehiculo(vehiculo)
                 .precio_final(vehiculo.getPrecioVenta())
                 .observaciones(observaciones)
-                .metodoPago(MetodoPago.TRANSFERENCIA)
+                .metodoPago(metodoPago)
                 .estadoTransaccion(esSenia ? EstadoTransaccion.SENIADO : EstadoTransaccion.RESERVA)
                 .build();
         // La reserva vence a los 14 días; la seña no vence
@@ -334,7 +335,7 @@ public class TransaccionService {
         Transaccion operacionGuardada = transaccionRepository.save(operacion);
         pagoTransaccionRepository.save(PagoTransaccion.builder()
                 .transaccion(operacionGuardada)
-                .metodoPago(MetodoPago.TRANSFERENCIA)
+                .metodoPago(metodoPago)
                 .monto(monto)
                 .tipo(tipoPago)
                 .build());

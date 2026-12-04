@@ -20,7 +20,7 @@ public class TransaccionRequestDTO {
     private BigDecimal precio_final;
 
     @Schema(description = "Método de pago utilizado en la transacción", example = "EFECTIVO",
-            allowableValues = {"EFECTIVO", "TRANSFERENCIA"})
+            allowableValues = {"EFECTIVO", "TRANSFERENCIA", "TARJETA_CREDITO", "TARJETA_DEBITO"})
     @NotNull(groups = {Groups.Crear.class, Groups.Actualizar.class}, message = "El metodoPago no puede estar vacio")
     private MetodoPago metodoPago;
 

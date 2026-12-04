@@ -11,6 +11,7 @@ import {
   ETIQUETA_TIPO_SOLICITUD,
   Solicitud,
 } from '../../../models/Solicitudes';
+import { ETIQUETA_METODO_PAGO } from '../../../models/Transacciones';
 import { AuthService } from '../../../services/auth.service';
 import { SolicitudService } from '../../../services/solicitud.service';
 
@@ -63,6 +64,10 @@ export class SolicitudesComponent {
 
   protected nombreDelEstado(solicitud: Solicitud): string {
     return ETIQUETA_ESTADO_SOLICITUD[solicitud.estado];
+  }
+
+  protected nombreDelMetodo(solicitud: Solicitud): string {
+    return solicitud.metodoPago ? ETIQUETA_METODO_PAGO[solicitud.metodoPago] : '';
   }
 
   protected nombreDelPago(solicitud: Solicitud): string {

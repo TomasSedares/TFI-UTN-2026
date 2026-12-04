@@ -3,6 +3,7 @@ package utn.programacion3.agencia_de_autos.dto.response;
 import lombok.Builder;
 import lombok.Getter;
 import utn.programacion3.agencia_de_autos.model.enums.EstadoSolicitud;
+import utn.programacion3.agencia_de_autos.model.enums.MetodoPago;
 import utn.programacion3.agencia_de_autos.model.enums.TipoPago;
 import utn.programacion3.agencia_de_autos.model.enums.TipoSolicitud;
 
@@ -31,6 +32,7 @@ public class SolicitudResponseDTO {
     private Long transaccionId;
     private TipoPago tipoPago;
     private BigDecimal monto;
+    private MetodoPago metodoPago;
 
     private String vendedorNombre;
     private String vendedorEmail;

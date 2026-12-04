@@ -1,6 +1,11 @@
 export type TipoSolicitud = 'VISITA' | 'VEHICULO';
 export type EstadoSolicitud = 'PENDIENTE' | 'ACEPTADA';
+import { MetodoPago } from './Transacciones';
+
 export type TipoPagoSolicitud = 'RESERVA' | 'SENIA';
+
+// Formas de pago habilitadas desde la página (el efectivo se paga en la agencia)
+export const METODOS_PAGO_ONLINE: MetodoPago[] = [MetodoPago.TRANSFERENCIA, MetodoPago.TARJETA_CREDITO, MetodoPago.TARJETA_DEBITO];
 
 // Mismas reglas que el backend (el backend es el que las hace cumplir)
 export const MONTO_RESERVA = 50000;
@@ -41,6 +46,7 @@ export interface Solicitud {
   transaccionId: number | null;
   tipoPago: TipoPagoSolicitud | null;
   monto: number | null;
+  metodoPago: MetodoPago | null;
   vendedorNombre: string | null;
   vendedorEmail: string | null;
 }
@@ -55,4 +61,5 @@ export interface SolicitarVisitaRequest {
 export interface SolicitarVehiculoRequest extends SolicitarVisitaRequest {
   vehiculoId: number;
   tipoPago: TipoPagoSolicitud;
+  metodoPago: MetodoPago;
 }

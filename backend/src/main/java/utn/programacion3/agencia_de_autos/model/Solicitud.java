@@ -3,6 +3,7 @@ package utn.programacion3.agencia_de_autos.model;
 import jakarta.persistence.*;
 import lombok.*;
 import utn.programacion3.agencia_de_autos.model.enums.EstadoSolicitud;
+import utn.programacion3.agencia_de_autos.model.enums.MetodoPago;
 import utn.programacion3.agencia_de_autos.model.enums.TipoPago;
 import utn.programacion3.agencia_de_autos.model.enums.TipoSolicitud;
 
@@ -57,6 +58,9 @@ public class Solicitud {
     private TipoPago tipoPago;
 
     private BigDecimal monto;
+
+    @Enumerated(EnumType.STRING)
+    private MetodoPago metodoPago;
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "cliente_id")
