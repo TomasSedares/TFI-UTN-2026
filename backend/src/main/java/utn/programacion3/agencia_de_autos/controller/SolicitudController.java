@@ -68,6 +68,14 @@ public class SolicitudController {
         return ResponseEntity.ok(solicitudService.listarPorCliente(authentication.getName()));
     }
 
+    @Operation(summary = "Dar de baja una solicitud propia",
+            description = "El cliente cancela su solicitud, esté aceptada o no. Si había pagado una reserva o seña, se cancela y no se reintegra.")
+    @PreAuthorize("hasRole('USUARIO')")
+    @PatchMapping("/{id}/cancelar")
+    public ResponseEntity<SolicitudResponseDTO> cancelar(@PathVariable Long id, Authentication authentication) {
+        return ResponseEntity.ok(solicitudService.cancelar(id, authentication.getName()));
+    }
+
     @Operation(summary = "Aceptar una solicitud",
             description = "El vendedor autenticado acepta la solicitud (máximo 3 por semana, 2 horas entre visitas). Se le avisa al cliente por mail.")
     @ApiResponses(value = {

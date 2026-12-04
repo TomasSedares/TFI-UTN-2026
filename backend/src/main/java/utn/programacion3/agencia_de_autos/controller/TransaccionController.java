@@ -192,6 +192,16 @@ public class TransaccionController {
     }
 
     @Operation(
+            summary = "Dar de baja un trámite propio",
+            description = "El cliente cancela su reserva o seña (aceptada o no). Se libera la unidad y lo abonado no se reintegra."
+    )
+    @PreAuthorize("hasRole('USUARIO')")
+    @PostMapping("/{id}/baja")
+    public ResponseEntity<TransaccionResponseDTO> darDeBaja(@PathVariable Long id, Authentication authentication) {
+        return ResponseEntity.ok(transaccionService.darDeBajaPorCliente(id, authentication.getName()));
+    }
+
+    @Operation(
             summary = "Registrar la venta con sus pagos",
             description = "Concreta la venta. Los pagos enviados (uno o varios métodos) más lo ya señado tienen que sumar exactamente el precio de venta del vehículo."
     )

@@ -4,6 +4,8 @@
     <p class="tramites__subtitle">Seguí el estado de las solicitudes que hiciste en la agencia.</p>
   </header>
 
+  @if (mensaje()) { <p class="tramites__subtitle" role="status">{{ mensaje() }}</p> }
+
   @if (solicitudes().length > 0) {
     <h2 class="tramites__subtitle">Mis solicitudes de visita</h2>
     <ul class="tramites__list">
@@ -35,6 +37,10 @@
             </div>
             }
           </dl>
+          <div class="tramites__acciones">
+            <button mat-stroked-button type="button" [disabled]="!puedeDarDeBajaSolicitud(solicitud)"
+              (click)="darDeBajaSolicitud(solicitud)">Dar de baja</button>
+          </div>
         </li>
       }
     </ul>
@@ -92,6 +98,11 @@
           @if (tramite.observaciones && tramite.observaciones !== sinObservaciones) {
             <p class="tramites__observaciones">{{ tramite.observaciones }}</p>
           }
+
+          <div class="tramites__acciones">
+            <button mat-stroked-button type="button" [disabled]="!puedeDarDeBajaTramite(tramite)"
+              (click)="darDeBajaTramite(tramite, $event)">Dar de baja</button>
+          </div>
         </li>
       }
     </ul>

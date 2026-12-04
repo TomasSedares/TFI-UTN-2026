@@ -314,6 +314,12 @@ export class TransaccionesComponent {
     return ETIQUETA_ESTADO[transaccion.estadoTransaccion];
   }
 
+  // Reserva o seña vigente: la unidad está apartada y se puede vender o cancelar
+  protected apartaUnidad(transaccion: Transaccion): boolean {
+    return transaccion.estadoTransaccion === EstadoTransaccion.RESERVA
+      || transaccion.estadoTransaccion === EstadoTransaccion.SENIADO;
+  }
+
   // Reservas y señas: las puede editar el administrador o el vendedor a cargo
   protected puedeEditar(transaccion: Transaccion): boolean {
     const esReservaOSenia = transaccion.estadoTransaccion === EstadoTransaccion.RESERVA

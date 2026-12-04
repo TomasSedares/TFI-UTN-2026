@@ -34,7 +34,7 @@ spring:
     host: ${MAIL_HOST:smtp.gmail.com}
     port: ${MAIL_PORT:587}
     username: agencia.de.autos.tfi.2026@gmail.com
-    password: vhstnifdhdxxmhyv
+    password: 
     
     properties:
       mail:

@@ -17,13 +17,7 @@ import { MarcaService } from '../../../services/marca.service';
 import { ModeloService } from '../../../services/modelo.service';
 
 // Todos los registros de una misma marca + nombre se muestran en una sola fila
-export interface OpcionAnioTipo {
-  clave: string;
-  modelo: Modelo;
-  anio: number;
-  tipo: TipoModelo;
-}
-
+// Todos los registros de una misma marca + nombre se muestran en una sola fila
 export interface GrupoModelo {
   clave: string;
   nombre: string;
@@ -58,7 +52,7 @@ export class ModelosComponent {
   private readonly auth = inject(AuthService);
 
   protected readonly isAdmin = this.auth.isAdmin;
-  protected readonly columnas = ['nombre', 'marca', 'anioTipo', 'activo', 'acciones'];
+  protected readonly columnas = ['nombre', 'marca', 'tipo', 'anio', 'activo', 'acciones'];
   protected readonly etiquetaTipoModelo = ETIQUETA_TIPO_MODELO;
 
   readonly modelos = signal<Modelo[]>([]);
@@ -67,8 +61,9 @@ export class ModelosComponent {
   readonly error = signal('');
   readonly mensaje = signal('');
 
-  // Combinación año + tipo que el usuario eligió en cada fila (por clave de grupo)
-  private readonly opcionElegidaPorGrupo = signal<Record<string, string>>({});
+  // Tipo y año que el usuario eligió en cada fila (por clave de grupo)
+  private readonly tipoElegidoPorGrupo = signal<Record<string, TipoModelo>>({});
+  private readonly anioElegidoPorGrupo = signal<Record<string, number>>({});
 
   protected readonly grupos = computed<GrupoModelo[]>(() => {
     const gruposPorClave = new Map<string, GrupoModelo>();
@@ -141,7 +136,7 @@ export class ModelosComponent {
         ...TAMANIO_DIALOGO,
         data: {
           titulo: 'Eliminar modelo',
-          mensaje: `¿Seguro que querés eliminar el modelo ${modelo.marca} ${modelo.nombre}? Esta acción no se puede deshacer.`,
+          mensaje: `¿Seguro que querés eliminar el modelo ${modelo.marca} ${modelo.nombre} (${this.etiquetaTipoModelo[modelo.tipoModelo]}) con todos sus años (${modelo.anios.join(', ')})? Esta acción no se puede deshacer.`,
           accion: 'Eliminar',
         },
       })
@@ -152,32 +147,40 @@ export class ModelosComponent {
       });
   }
 
-  // Cada combinación año + tipo cargada para el grupo (de mayor a menor año)
-  protected opcionesDelGrupo(grupo: GrupoModelo): OpcionAnioTipo[] {
-    const opciones = grupo.modelos.flatMap(modelo =>
-      modelo.anios.map(anio => ({
-        clave: `${modelo.id}|${anio}`,
-        modelo,
-        anio,
-        tipo: modelo.tipoModelo,
-      })),
-    );
-    return opciones.sort((opcionA, opcionB) => opcionB.anio - opcionA.anio || opcionA.tipo.localeCompare(opcionB.tipo));
+  // Tipos que tiene cargados el grupo
+  protected tiposDelGrupo(grupo: GrupoModelo): TipoModelo[] {
+    return [...new Set(grupo.modelos.map(modelo => modelo.tipoModelo))];
   }
 
-  protected opcionElegida(grupo: GrupoModelo): OpcionAnioTipo {
-    const opciones = this.opcionesDelGrupo(grupo);
-    const claveGuardada = this.opcionElegidaPorGrupo()[grupo.clave];
-    return opciones.find(opcion => opcion.clave === claveGuardada) ?? opciones[0];
+  protected tipoElegido(grupo: GrupoModelo): TipoModelo {
+    const tiposDelGrupo = this.tiposDelGrupo(grupo);
+    const tipoGuardado = this.tipoElegidoPorGrupo()[grupo.clave];
+    return tipoGuardado && tiposDelGrupo.includes(tipoGuardado) ? tipoGuardado : tiposDelGrupo[0];
   }
 
-  // Registro concreto (marca + nombre + tipo) que corresponde a lo elegido en el desplegable
+  // Registro concreto (marca + nombre + tipo) que corresponde al tipo elegido
   protected modeloElegido(grupo: GrupoModelo): Modelo {
-    return this.opcionElegida(grupo)?.modelo ?? grupo.modelos[0];
+    const tipoSeleccionado = this.tipoElegido(grupo);
+    return grupo.modelos.find(modelo => modelo.tipoModelo === tipoSeleccionado) ?? grupo.modelos[0];
   }
 
-  protected elegirOpcion(grupo: GrupoModelo, clave: string): void {
-    this.opcionElegidaPorGrupo.update(elegidas => ({ ...elegidas, [grupo.clave]: clave }));
+  // Solo los años que pertenecen al tipo elegido (de mayor a menor)
+  protected aniosDelTipo(grupo: GrupoModelo): number[] {
+    return [...this.modeloElegido(grupo).anios].sort((anioA, anioB) => anioB - anioA);
+  }
+
+  protected anioElegido(grupo: GrupoModelo): number {
+    const aniosDelTipo = this.aniosDelTipo(grupo);
+    const anioGuardado = this.anioElegidoPorGrupo()[grupo.clave];
+    return anioGuardado !== undefined && aniosDelTipo.includes(anioGuardado) ? anioGuardado : aniosDelTipo[0];
+  }
+
+  protected elegirTipo(grupo: GrupoModelo, tipo: TipoModelo): void {
+    this.tipoElegidoPorGrupo.update(elegidos => ({ ...elegidos, [grupo.clave]: tipo }));
+  }
+
+  protected elegirAnio(grupo: GrupoModelo, anio: number): void {
+    this.anioElegidoPorGrupo.update(elegidos => ({ ...elegidos, [grupo.clave]: anio }));
   }
 
   private ejecutar(solicitud: Observable<unknown>, exito: string, fallo = MSG.errorOperacion): void {

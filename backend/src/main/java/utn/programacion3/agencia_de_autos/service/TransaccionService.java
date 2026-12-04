@@ -56,6 +56,7 @@ public class TransaccionService {
     private final AuditoriaTransaccionService auditoriaTransaccionService;
     private final PagoTransaccionRepository pagoTransaccionRepository;
     private final EmailService emailService;
+    private final utn.programacion3.agencia_de_autos.repository.SolicitudRepository solicitudRepository;
 
     // Reglas de negocio de las reservas
     // Una reserva vale 14 días y se puede extender de a 1 a 14 días, todas las veces que haga falta
@@ -295,11 +296,13 @@ public class TransaccionService {
         asignacionCambioDeEstado(transaccion, EstadoTransaccion.VENDIDO);
 
         auditoriaTransaccionService.registrarCambio(snapshotAnterior, transaccion,
-                "Venta: " + describirPagos(dto) + " · Patente " + patenteNormalizada
+                "Venta por $" + precioVehiculo.toPlainString() + " · " + describirPagos(dto) + " · Patente " + patenteNormalizada
                         + " · Titular " + transaccion.getTitular_nombre() + " " + transaccion.getTitular_apellido());
 
         return aRespuesta(transaccionRepository.save(transaccion));
     }
+
+    private static final String MOTIVO_BAJA_DEL_CLIENTE = "Dado de baja por el cliente";
 
     // Monto que se cobra al cliente cuando pide un vehículo
     public BigDecimal montoParaSolicitud(Vehiculo vehiculo, TipoPago tipoPago) {
@@ -412,6 +415,41 @@ public class TransaccionService {
             detalle += " · Seña de $" + montoAbonado.toPlainString() + " no reintegrada";
 
         auditoriaTransaccionService.registrarCambio(snapshotAnterior, transaccion, detalle);
+
+        return aRespuesta(transaccionRepository.save(transaccion));
+    }
+
+    // El cliente da de baja su propia reserva o seña (haya sido aceptada o no). Libera la unidad del stock.
+    // Lo ya abonado no se reintegra (queda registrado en el historial).
+    @Transactional
+    public TransaccionResponseDTO darDeBajaPorCliente(Long id, String emailCliente) {
+
+        Transaccion transaccion = buscarEntityPorId(id);
+
+        if (transaccion.getCliente() == null || !transaccion.getCliente().getEmail().equalsIgnoreCase(emailCliente))
+            throw new NegocioException("El trámite no pertenece a tu cuenta");
+
+        if (!EstadoTransaccion.QUE_APARTAN_UNIDAD.contains(transaccion.getEstadoTransaccion()))
+            throw new TransaccionNoModificableException("Solo se puede dar de baja un trámite con reserva o seña vigente");
+
+        BigDecimal montoAbonado = pagoTransaccionRepository.sumarMontosPorTransaccion(id);
+        EstadoTransaccion estadoAnterior = transaccion.getEstadoTransaccion();
+
+        Transaccion snapshotAnterior = crearSnapshot(transaccion);
+        transaccion.setMotivo_cancelacion(MOTIVO_BAJA_DEL_CLIENTE);
+        asignacionCambioDeEstado(transaccion, EstadoTransaccion.CANCELADO);
+
+        String detalle = "Trámite dado de baja por el cliente (" + (estadoAnterior == EstadoTransaccion.SENIADO ? "seña" : "reserva")
+                + " cancelada)";
+        if (montoAbonado != null && montoAbonado.signum() > 0)
+            detalle += " · Pago de $" + montoAbonado.toPlainString() + " no reintegrado";
+        auditoriaTransaccionService.registrarCambio(snapshotAnterior, transaccion, detalle);
+
+        // La solicitud que originó el trámite también queda cancelada
+        for (utn.programacion3.agencia_de_autos.model.Solicitud solicitud : solicitudRepository.findByTransaccionId(id)) {
+            solicitud.setEstado(utn.programacion3.agencia_de_autos.model.enums.EstadoSolicitud.CANCELADA);
+            solicitudRepository.save(solicitud);
+        }
 
         return aRespuesta(transaccionRepository.save(transaccion));
     }

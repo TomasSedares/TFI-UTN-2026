@@ -61,9 +61,8 @@
         <ng-container matColumnDef="acciones">
           <th mat-header-cell *matHeaderCellDef>Acciones</th>
           <td mat-cell *matCellDef="let solicitud">
-            @if (esVendedor() && solicitud.estado === 'PENDIENTE') {
-            <button matButton="filled" class="button-dark" type="button" (click)="aceptar(solicitud)">Aceptar</button>
-            }
+            <button matButton="filled" class="button-dark" type="button"
+              [disabled]="!esVendedor() || solicitud.estado !== 'PENDIENTE'" (click)="aceptar(solicitud)">Aceptar</button>
           </td>
         </ng-container>
 

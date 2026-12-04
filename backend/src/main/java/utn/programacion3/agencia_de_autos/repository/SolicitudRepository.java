@@ -18,6 +18,8 @@ public interface SolicitudRepository extends JpaRepository<Solicitud, Long> {
 
     List<Solicitud> findAllByOrderByFechaHoraAsc();
 
+    List<Solicitud> findByTransaccionId(Long transaccionId);
+
     List<Solicitud> findByEstadoOrderByFechaHoraAsc(EstadoSolicitud estado);
 
     boolean existsByClienteEmailAndTipoAndEstado(String emailCliente, TipoSolicitud tipo, EstadoSolicitud estado);

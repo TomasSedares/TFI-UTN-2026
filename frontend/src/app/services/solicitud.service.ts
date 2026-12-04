@@ -26,6 +26,10 @@ export class SolicitudService {
     return this.http.get<Solicitud[]>(`${SOLICITUDES_URL}/mis-solicitudes`);
   }
 
+  cancelar(id: number): Observable<Solicitud> {
+    return this.http.patch<Solicitud>(`${SOLICITUDES_URL}/${id}/cancelar`, {});
+  }
+
   aceptar(id: number): Observable<Solicitud> {
     return this.http.patch<Solicitud>(`${SOLICITUDES_URL}/${id}/aceptar`, {});
   }

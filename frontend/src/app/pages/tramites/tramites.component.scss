@@ -124,3 +124,9 @@
     color: var(--mat-sys-on-surface-variant);
   }
 }
+
+.tramites__acciones {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.75rem;
+}

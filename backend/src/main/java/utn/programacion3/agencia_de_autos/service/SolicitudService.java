@@ -123,7 +123,7 @@ public class SolicitudService {
         Usuario vendedor = usuarioService.buscarEntityPorEmail(emailVendedor);
 
         if (solicitud.getEstado() != EstadoSolicitud.PENDIENTE)
-            throw new NegocioException("La solicitud ya fue aceptada");
+            throw new NegocioException("La solicitud ya no está pendiente");
 
         if (!solicitud.getFechaHora().isAfter(LocalDateTime.now()))
             throw new NegocioException("La fecha de la solicitud ya pasó");
@@ -147,6 +147,26 @@ public class SolicitudService {
                 solicitudGuardada.getFechaHora());
 
         return aRespuesta(solicitudGuardada);
+    }
+
+    // El cliente da de baja su solicitud (aceptada o no). Si pagó una reserva o seña, también se cancela
+    @Transactional
+    public SolicitudResponseDTO cancelar(Long id, String emailCliente) {
+
+        Solicitud solicitud = buscarEntityPorId(id);
+
+        if (!solicitud.getCliente().getEmail().equalsIgnoreCase(emailCliente))
+            throw new NegocioException("La solicitud no pertenece a tu cuenta");
+
+        if (solicitud.getEstado() == EstadoSolicitud.CANCELADA)
+            throw new NegocioException("La solicitud ya estaba cancelada");
+
+        if (solicitud.getTransaccion() != null
+                && EstadoTransaccion.QUE_APARTAN_UNIDAD.contains(solicitud.getTransaccion().getEstadoTransaccion()))
+            transaccionService.darDeBajaPorCliente(solicitud.getTransaccion().getId(), emailCliente);
+
+        solicitud.setEstado(EstadoSolicitud.CANCELADA);
+        return aRespuesta(solicitudRepository.save(solicitud));
     }
 
     @Transactional(readOnly = true)

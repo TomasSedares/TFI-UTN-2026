@@ -19,6 +19,10 @@ export class TransaccionService {
     return this.http.get<Pagina<Transaccion>>(TRANSACCIONES_URL, { params });
   }
 
+  darDeBaja(id: number): Observable<Transaccion> {
+    return this.http.post<Transaccion>(`${TRANSACCIONES_URL}/${id}/baja`, {});
+  }
+
   misTramites(): Observable<Transaccion[]> {
     return this.http.get<Transaccion[]>(`${TRANSACCIONES_URL}/mis-tramites`);
   }

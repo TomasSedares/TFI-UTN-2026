@@ -37,9 +37,7 @@
           <th mat-header-cell *matHeaderCellDef>Acciones</th>
           <td mat-cell *matCellDef="let marca">
             <button matButton="outlined" class="button-outline" type="button" (click)="abrirEditar(marca)">Editar</button>
-            @if (isAdmin()) {
-            <button matButton="filled" class="button-danger" type="button" (click)="abrirBorrar(marca)">Borrar</button>
-            }
+            <button matButton="filled" class="button-danger" type="button" [disabled]="!isAdmin()" (click)="abrirBorrar(marca)">Borrar</button>
           </td>
         </ng-container>
 

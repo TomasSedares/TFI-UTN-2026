@@ -1,5 +1,5 @@
 export type TipoSolicitud = 'VISITA' | 'VEHICULO';
-export type EstadoSolicitud = 'PENDIENTE' | 'ACEPTADA';
+export type EstadoSolicitud = 'PENDIENTE' | 'ACEPTADA' | 'CANCELADA';
 import { MetodoPago } from './Transacciones';
 
 export type TipoPagoSolicitud = 'RESERVA' | 'SENIA';
@@ -23,6 +23,7 @@ export const ETIQUETA_TIPO_SOLICITUD: Record<TipoSolicitud, string> = {
 export const ETIQUETA_ESTADO_SOLICITUD: Record<EstadoSolicitud, string> = {
   PENDIENTE: 'Pendiente',
   ACEPTADA: 'Aceptada',
+  CANCELADA: 'Cancelada',
 };
 
 export const ETIQUETA_TIPO_PAGO_SOLICITUD: Record<TipoPagoSolicitud, string> = {

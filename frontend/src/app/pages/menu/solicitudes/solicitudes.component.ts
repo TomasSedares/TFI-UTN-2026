@@ -39,6 +39,7 @@ export class SolicitudesComponent {
   protected readonly filtros: { valor: FiltroEstado; etiqueta: string }[] = [
     { valor: 'PENDIENTE', etiqueta: 'Pendientes' },
     { valor: 'ACEPTADA', etiqueta: 'Aceptadas' },
+    { valor: 'CANCELADA', etiqueta: 'Canceladas' },
     { valor: 'TODAS', etiqueta: 'Todas' },
   ];
   protected readonly columnas = ['tipo', 'solicitante', 'contacto', 'fecha', 'detalle', 'estado', 'acciones'];
