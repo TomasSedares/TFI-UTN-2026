@@ -2,7 +2,7 @@
   <mat-card-content>
     <p>{{ card().titulo }}</p>
     @if (card().moneda) {
-      <h3>{{ card().valor | currency:'ARS' }}</h3>
+      <h3>{{ card().valor | currency:'ARS':'symbol-narrow':'1.0-0' }}</h3>
     } @else {
       <h3>{{ card().valor }}</h3>
     }

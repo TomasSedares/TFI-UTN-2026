@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -114,7 +115,7 @@ export class MarcasComponent {
         this.mostrarMensaje(exito);
         this.cargar();
       },
-      error: () => this.error.set(fallo),
+      error: (respuesta: HttpErrorResponse) => this.error.set(respuesta.error?.message ?? fallo),
     });
   }
 

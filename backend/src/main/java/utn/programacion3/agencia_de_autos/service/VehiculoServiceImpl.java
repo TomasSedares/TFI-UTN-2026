@@ -169,6 +169,8 @@ public class VehiculoServiceImpl implements VehiculoService {
         }
 
         vehiculo.setStock(request.getStock());
+        if (request.getAnio() > java.time.Year.now().getValue())
+            throw new NegocioException("El año del vehículo no puede ser posterior al actual");
         vehiculo.setAnio(request.getAnio());
         vehiculo.setPrecioAdquisicion(request.getPrecioAdquisicion());
         vehiculo.setPrecioVenta(request.getPrecioVenta());

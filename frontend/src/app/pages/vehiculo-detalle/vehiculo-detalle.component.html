@@ -37,7 +37,7 @@
                     {{ etiquetaEstado[v.estado] }}
                 </span>
             }
-            <h2>{{ v.precioVenta | currency }}</h2>
+            <h2>{{ v.precioVenta | currency:'ARS':'symbol-narrow':'1.0-0' }}</h2>
             <div class="sub-items">
                 <ul>
                     <li><mat-icon class="icon-primary">calendar_today</mat-icon>Año {{v.anio}}</li>

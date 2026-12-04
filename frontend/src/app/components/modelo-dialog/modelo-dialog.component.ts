@@ -15,7 +15,7 @@ export interface ModeloDialogData {
 
 const ANIO_MINIMO = 1990;
 
-const ANIO_MAXIMO = new Date().getFullYear() + 1;
+const ANIO_MAXIMO = new Date().getFullYear();
 
 const MSG = {
   camposObligatorios: 'Completá marca, nombre, tipo y al menos un año.',

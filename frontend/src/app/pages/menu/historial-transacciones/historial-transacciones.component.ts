@@ -28,7 +28,6 @@ import { ETIQUETA_TIPO_MODELO, TipoModelo } from '../../../models/Opciones';
 import { UsuarioService } from '../../../services/usuario.service';
 
 interface FormularioFiltros {
-  transaccionId: number | null;
   vendedorId: number | null;
   tipoModelo: TipoModelo | null;
   fechaDesde: Date | null;
@@ -85,7 +84,7 @@ export class HistorialTransaccionesComponent {
   protected readonly metodosPago = Object.values(MetodoPago);
   protected readonly etiquetaEstado = ETIQUETA_ESTADO;
   protected readonly etiquetaMetodoPago = ETIQUETA_METODO_PAGO;
-  protected readonly columnas = ['fecha', 'vendedor', 'estado', 'precio', 'metodoPago'];
+  protected readonly columnas = ['fecha', 'vendedor', 'estado', 'precio', 'metodoPago', 'detalle'];
   protected readonly pageSize = 10;
 
   // Dos vistas: cambios de transacciones y altas/bajas de usuarios
@@ -141,14 +140,14 @@ export class HistorialTransaccionesComponent {
   }
 
   protected buscar(): void {
-    const { transaccionId, vendedorId, fechaDesde, fechaHasta, precioFinalAnterior, precioFinalNuevo } = this.filtros;
+    const { vendedorId, fechaDesde, fechaHasta, precioFinalAnterior, precioFinalNuevo } = this.filtros;
 
     if (fechaDesde && fechaHasta && fechaDesde > fechaHasta) {
       this.error.set(MSG.rangoInvalido);
       return;
     }
 
-    const idInvalido = [transaccionId, vendedorId].some(id => id !== null && id <= 0);
+    const idInvalido = vendedorId !== null && vendedorId <= 0;
     const precioInvalido = [precioFinalAnterior, precioFinalNuevo].some(precio => precio !== null && precio < 0);
     if (idInvalido || precioInvalido) {
       this.error.set(MSG.valoresInvalidos);
@@ -211,7 +210,6 @@ export class HistorialTransaccionesComponent {
   private filtrosParaApi(): FiltrosAuditoria {
     const f = this.filtros;
     return {
-      transaccionId: f.transaccionId ?? undefined,
       vendedorId: f.vendedorId ?? undefined,
       tipoModelo: f.tipoModelo ?? undefined,
       fechaDesde: f.fechaDesde ? formatDate(f.fechaDesde, FORMATO_FECHA_API, 'en-US') : undefined,
@@ -227,7 +225,6 @@ export class HistorialTransaccionesComponent {
 
   private filtrosVacios(): FormularioFiltros {
     return {
-      transaccionId: null,
       vendedorId: null,
       tipoModelo: null,
       fechaDesde: null,

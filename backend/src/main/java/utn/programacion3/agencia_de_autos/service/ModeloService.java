@@ -45,6 +45,7 @@ public class ModeloService {
         Modelo modelo = modeloMapper.toEntity(request);
 
         modelo.setMarca(marca);
+        validarAniosNoFuturos(request.getAnios());
         modelo.setAnios(new TreeSet<>(request.getAnios()));
         modelo.setTipoModelo(request.getTipoModelo());
         if (request.getActivo() != null)
@@ -53,6 +54,15 @@ public class ModeloService {
         Modelo modeloGuardado = modeloRepository.save(modelo);
 
         return modeloMapper.toResponse(modeloGuardado);
+    }
+
+    // Un modelo no puede tener años de fabricación posteriores al actual
+    private void validarAniosNoFuturos(java.util.Collection<Integer> anios) {
+        int anioActual = java.time.Year.now().getValue();
+        for (Integer anio : anios) {
+            if (anio > anioActual)
+                throw new NegocioException("El año " + anio + " es posterior al actual (" + anioActual + ")");
+        }
     }
 
     // Obtener todos los modelos
@@ -98,6 +108,7 @@ public class ModeloService {
 
         modelo.setNombre(request.getNombre());
         modelo.setMarca(marca);
+        validarAniosNoFuturos(request.getAnios());
         modelo.setAnios(new TreeSet<>(request.getAnios()));
         modelo.setTipoModelo(request.getTipoModelo());
         if (request.getActivo() != null) {
