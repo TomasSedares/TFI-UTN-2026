@@ -39,6 +39,10 @@ public class Modelo {
     @Builder.Default
     private Boolean activo = true;
 
+    // Verdadero si el modelo quedó inactivo porque se desactivó su marca (así, al reactivar la marca, solo
+    // vuelven los que ella apagó y no los que ya estaban inactivos por decisión propia)
+    private Boolean inactivoPorMarca = false;
+
     // Relación: muchos modelos pertenecen a una marca
     @ManyToOne
     @JoinColumn(name = "id_marca", nullable = false)

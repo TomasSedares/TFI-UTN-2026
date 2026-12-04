@@ -112,6 +112,9 @@ public class ModeloService {
         modelo.setAnios(new TreeSet<>(request.getAnios()));
         modelo.setTipoModelo(request.getTipoModelo());
         if (request.getActivo() != null) {
+            // Solo si el estado realmente cambia deja de depender de la marca
+            if (!request.getActivo().equals(modelo.getActivo()))
+                modelo.setInactivoPorMarca(false);
             modelo.setActivo(request.getActivo());
         }
 

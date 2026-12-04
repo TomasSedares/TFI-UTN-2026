@@ -79,10 +79,27 @@ public class MarcaService {
             marca.setActivo(request.getActivo());
         }
 
-        // Al desactivar una marca, todos sus modelos pasan a inactivos
+        // Al desactivar una marca, sus modelos activos pasan a inactivos (y se recuerda que fue por la marca)
         if (estabaActiva && Boolean.FALSE.equals(marca.getActivo())) {
             List<Modelo> modelosDeLaMarca = modeloRepository.findByMarcaId(marca.getId());
-            modelosDeLaMarca.forEach(modelo -> modelo.setActivo(false));
+            for (Modelo modelo : modelosDeLaMarca) {
+                if (Boolean.TRUE.equals(modelo.getActivo())) {
+                    modelo.setActivo(false);
+                    modelo.setInactivoPorMarca(true);
+                }
+            }
+            modeloRepository.saveAll(modelosDeLaMarca);
+        }
+
+        // Al reactivarla, vuelven a estar activos los modelos que se habían apagado por la marca
+        if (!estabaActiva && Boolean.TRUE.equals(marca.getActivo())) {
+            List<Modelo> modelosDeLaMarca = modeloRepository.findByMarcaId(marca.getId());
+            for (Modelo modelo : modelosDeLaMarca) {
+                if (Boolean.TRUE.equals(modelo.getInactivoPorMarca())) {
+                    modelo.setActivo(true);
+                    modelo.setInactivoPorMarca(false);
+                }
+            }
             modeloRepository.saveAll(modelosDeLaMarca);
         }
 

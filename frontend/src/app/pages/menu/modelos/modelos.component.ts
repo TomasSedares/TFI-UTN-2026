@@ -17,6 +17,13 @@ import { MarcaService } from '../../../services/marca.service';
 import { ModeloService } from '../../../services/modelo.service';
 
 // Todos los registros de una misma marca + nombre se muestran en una sola fila
+export interface OpcionAnioTipo {
+  clave: string;
+  modelo: Modelo;
+  anio: number;
+  tipo: TipoModelo;
+}
+
 export interface GrupoModelo {
   clave: string;
   nombre: string;
@@ -51,7 +58,7 @@ export class ModelosComponent {
   private readonly auth = inject(AuthService);
 
   protected readonly isAdmin = this.auth.isAdmin;
-  protected readonly columnas = ['nombre', 'marca', 'anio', 'tipo', 'activo', 'acciones'];
+  protected readonly columnas = ['nombre', 'marca', 'anioTipo', 'activo', 'acciones'];
   protected readonly etiquetaTipoModelo = ETIQUETA_TIPO_MODELO;
 
   readonly modelos = signal<Modelo[]>([]);
@@ -60,9 +67,8 @@ export class ModelosComponent {
   readonly error = signal('');
   readonly mensaje = signal('');
 
-  // Selección de año y de tipo que el usuario eligió en cada fila (por clave de grupo)
-  private readonly anioElegidoPorGrupo = signal<Record<string, number>>({});
-  private readonly tipoElegidoPorGrupo = signal<Record<string, TipoModelo>>({});
+  // Combinación año + tipo que el usuario eligió en cada fila (por clave de grupo)
+  private readonly opcionElegidaPorGrupo = signal<Record<string, string>>({});
 
   protected readonly grupos = computed<GrupoModelo[]>(() => {
     const gruposPorClave = new Map<string, GrupoModelo>();
@@ -146,44 +152,32 @@ export class ModelosComponent {
       });
   }
 
-  // Años registrados para el grupo (de mayor a menor)
-  protected aniosDelGrupo(grupo: GrupoModelo): number[] {
-    const aniosUnicos = new Set(grupo.modelos.flatMap(modelo => modelo.anios));
-    return [...aniosUnicos].sort((anioA, anioB) => anioB - anioA);
+  // Cada combinación año + tipo cargada para el grupo (de mayor a menor año)
+  protected opcionesDelGrupo(grupo: GrupoModelo): OpcionAnioTipo[] {
+    const opciones = grupo.modelos.flatMap(modelo =>
+      modelo.anios.map(anio => ({
+        clave: `${modelo.id}|${anio}`,
+        modelo,
+        anio,
+        tipo: modelo.tipoModelo,
+      })),
+    );
+    return opciones.sort((opcionA, opcionB) => opcionB.anio - opcionA.anio || opcionA.tipo.localeCompare(opcionB.tipo));
   }
 
-  protected anioElegido(grupo: GrupoModelo): number {
-    const anioGuardado = this.anioElegidoPorGrupo()[grupo.clave];
-    const aniosDelGrupo = this.aniosDelGrupo(grupo);
-    return anioGuardado !== undefined && aniosDelGrupo.includes(anioGuardado) ? anioGuardado : aniosDelGrupo[0];
+  protected opcionElegida(grupo: GrupoModelo): OpcionAnioTipo {
+    const opciones = this.opcionesDelGrupo(grupo);
+    const claveGuardada = this.opcionElegidaPorGrupo()[grupo.clave];
+    return opciones.find(opcion => opcion.clave === claveGuardada) ?? opciones[0];
   }
 
-  // Tipos vinculados al año elegido
-  protected tiposDelAnio(grupo: GrupoModelo): TipoModelo[] {
-    const anioSeleccionado = this.anioElegido(grupo);
-    return grupo.modelos
-      .filter(modelo => modelo.anios.includes(anioSeleccionado))
-      .map(modelo => modelo.tipoModelo);
-  }
-
-  protected tipoElegido(grupo: GrupoModelo): TipoModelo | undefined {
-    const tiposDelAnio = this.tiposDelAnio(grupo);
-    const tipoGuardado = this.tipoElegidoPorGrupo()[grupo.clave];
-    return tipoGuardado && tiposDelAnio.includes(tipoGuardado) ? tipoGuardado : tiposDelAnio[0];
-  }
-
-  // Registro concreto (marca + nombre + tipo) que corresponde a lo elegido en los desplegables
+  // Registro concreto (marca + nombre + tipo) que corresponde a lo elegido en el desplegable
   protected modeloElegido(grupo: GrupoModelo): Modelo {
-    const tipoSeleccionado = this.tipoElegido(grupo);
-    return grupo.modelos.find(modelo => modelo.tipoModelo === tipoSeleccionado) ?? grupo.modelos[0];
+    return this.opcionElegida(grupo)?.modelo ?? grupo.modelos[0];
   }
 
-  protected elegirAnio(grupo: GrupoModelo, anio: number): void {
-    this.anioElegidoPorGrupo.update(elegidos => ({ ...elegidos, [grupo.clave]: anio }));
-  }
-
-  protected elegirTipo(grupo: GrupoModelo, tipo: TipoModelo): void {
-    this.tipoElegidoPorGrupo.update(elegidos => ({ ...elegidos, [grupo.clave]: tipo }));
+  protected elegirOpcion(grupo: GrupoModelo, clave: string): void {
+    this.opcionElegidaPorGrupo.update(elegidas => ({ ...elegidas, [grupo.clave]: clave }));
   }
 
   private ejecutar(solicitud: Observable<unknown>, exito: string, fallo = MSG.errorOperacion): void {
